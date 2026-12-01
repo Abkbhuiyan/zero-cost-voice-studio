@@ -5,6 +5,7 @@ const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
 const PUBLIC_FILES = [
   "index.html",
+  "v2.html",
   "voice-studio-unified.html"
 ];
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 
 const ROOT = process.cwd();
-const HTML_FILES = ["index.html", "voice-studio-unified.html"];
+const HTML_FILES = ["index.html", "v2.html", "voice-studio-unified.html"];
 
 const REQUIRED_IDS_INDEX = [
   "smartVoiceHub",
@@ -132,6 +132,9 @@ function runRuntimeSmokeTest(file, html, scripts) {
     Array,
     Object,
     Error,
+    BigInt,
+    BigInt64Array,
+    Float32Array,
     setTimeout(fn) {
       scheduledTimers.push(fn);
       return scheduledTimers.length;
@@ -191,7 +194,10 @@ function runRuntimeSmokeTest(file, html, scripts) {
       resume() {}
     },
     SpeechRecognition: class {
-      start() {}
+      start() {
+        sandbox._lastRecognition = this;
+        if (typeof this.onstart === "function") this.onstart();
+      }
       stop() {}
     },
     addEventListener(ev, fn) { (winListeners[ev] ||= []).push(fn); },
@@ -205,14 +211,14 @@ function runRuntimeSmokeTest(file, html, scripts) {
 
   (docListeners.DOMContentLoaded || []).forEach(fn => fn());
 
-  // Exercise persona buttons, preview, speak, stop, reset, and keyboard shortcuts
+  // Exercise persona buttons, preview, speak, pause, stop, reset, and keyboard shortcuts
   const personaGrid = elements.get("personaGrid");
   assert(personaGrid && personaGrid.children.length === 8, `${file} renders 8 persona buttons`);
   if (personaGrid?.children?.[1]) {
     personaGrid.children[1].click();
   }
 
-  const clickIds = ["toggleHubBodyBtn", "togglePreviewBtn", "recheckVoicesNowBtn", "speakBtn", "stopSpeakBtn", "reloadVoicesBtn", "clearBtn"];
+  const clickIds = ["toggleHubBodyBtn", "togglePreviewBtn", "recheckVoicesNowBtn", "quickTestPersonaBtn", "pauseResumeBtn", "speakBtn", "stopSpeakBtn", "reloadVoicesBtn", "clearBtn"];
   for (const id of clickIds) {
     const el = elements.get(id);
     if (el) el.click();
@@ -225,6 +231,99 @@ function runRuntimeSmokeTest(file, html, scripts) {
   // Check if window.onerror captured anything
   const diag = elements.get("diagInfo");
   assert(!/JS Error/i.test(diag?.textContent || ""), `${file} triggered no window.onerror during runtime smoke test`);
+
+  // Additional v2.0 audit regression tests
+  if (file === "v2.html") {
+    const ttsInput = elements.get("ttsInput");
+    const ttsVoiceMode = elements.get("ttsVoiceMode");
+    const previewBox = elements.get("phoneticPreviewBox");
+    const previewText = elements.get("phoneticPreviewText");
+    const chunkMeta = elements.get("ttsChunkMeta");
+    const sttBanglishOutToggle = elements.get("sttBanglishOutToggle");
+    const sttOutput = elements.get("sttOutput");
+    const startListenBtn = elements.get("startListenBtn");
+
+    previewBox.style.display = "block";
+
+    // BUG-01: hyphenated words, parenthetical text, sentence-ending words preserved
+    ttsVoiceMode.value = "en-only";
+    ttsInput.value = "This is built-in (Math) and good.";
+    ttsInput.dispatch("input");
+    assert(
+      previewText.textContent.includes("built-in") &&
+      !previewText.textContent.includes("b u i l t") &&
+      !previewText.textContent.includes("M a t h") &&
+      !previewText.textContent.includes("g o o d"),
+      "v2.html BUG-01: preserves built-in, (Math), and sentence-ending words"
+    );
+
+    // BUG-03: long unpunctuated sentence splits deterministically below 130 chars
+    ttsVoiceMode.value = "en-only";
+    ttsInput.value = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight twentynine thirty thirtyone";
+    ttsInput.dispatch("input");
+    const chunkLines = previewText.textContent.split("\n").filter(Boolean);
+    assert(chunkLines.length >= 2, `v2.html BUG-03: splits long unpunctuated sentence into multiple chunks (${chunkLines.length})`);
+
+    // BUG-04: chemical subscripts + physical state + ionic charge
+    ttsVoiceMode.value = "bn-only";
+    ttsInput.value = "CaCO₃(s) → CaO(s) + CO₂(g) এবং Fe²⁺";
+    ttsInput.dispatch("input");
+    assert(
+      previewText.textContent.includes("কঠিন") &&
+      previewText.textContent.includes("গ্যাসীয়") &&
+      previewText.textContent.includes("প্লাস আয়ন") &&
+      !previewText.textContent.includes("CaCO 3"),
+      "v2.html BUG-04: chemical formulas, physical states, and ionic charges normalize cleanly"
+    );
+
+    // BUG-06: duplicate 'kon' resolved ('kon' = কোন, 'koon' = কোণ)
+    ttsVoiceMode.value = "banglish";
+    ttsInput.value = "kon koon bhalo";
+    ttsInput.dispatch("input");
+    assert(
+      previewText.textContent.includes("কোন কোণ ভালো"),
+      "v2.html BUG-06: resolves kon -> কোন and koon -> কোণ"
+    );
+
+    // BUG-07: STEM-aware split mode keeps inline f=ma inside Bangla sentence
+    ttsVoiceMode.value = "split";
+    ttsInput.value = "নিউটনের সূত্র f=ma এবং ত্বরণ 9.8 ms⁻²।";
+    ttsInput.dispatch("input");
+    const splitLines = previewText.textContent.split("\n").filter(Boolean);
+    assert(
+      splitLines.length === 1 && splitLines[0].includes("• BN]"),
+      "v2.html BUG-07: inline STEM formula stays inside Bangla clause without voice chopping"
+    );
+
+    // BUG-08: date protection & Bangla numeral conversion
+    ttsVoiceMode.value = "bn-only";
+    ttsInput.value = "15/08/2025 তারিখে 3.5 মান";
+    ttsInput.dispatch("input");
+    assert(
+      previewText.textContent.includes("১৫/০৮/২০২৫") &&
+      previewText.textContent.includes("৩ দশমিক ৫") &&
+      !previewText.textContent.includes("ভাগ"),
+      "v2.html BUG-08: protects dates and formats Bangla decimals with Bangla digits"
+    );
+
+    // BUG-10: non-destructive STT Romanized Banglish toggle
+    startListenBtn.click();
+    const rec = sandbox._lastRecognition;
+    assert(Boolean(rec && typeof rec.onresult === "function"), "v2.html STT recognition instance initialized");
+    if (rec && rec.onresult) {
+      rec.onresult({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: "আমি বাংলায় বলি" } }]
+      });
+      assert(sttOutput.value.includes("আমি বাংলায় বলি"), "v2.html BUG-10: captures raw Bangla STT transcript");
+      sttBanglishOutToggle.checked = true;
+      sttBanglishOutToggle.dispatch("change");
+      assert(!/[\u0980-\u09FF]/.test(sttOutput.value) && sttOutput.value.length > 0, "v2.html BUG-10: toggles to Romanized Banglish output");
+      sttBanglishOutToggle.checked = false;
+      sttBanglishOutToggle.dispatch("change");
+      assert(sttOutput.value.includes("আমি বাংলায় বলি"), "v2.html BUG-10: restores original Bangla transcript non-destructively");
+    }
+  }
 }
 
 for (const file of HTML_FILES) {
@@ -265,20 +364,39 @@ for (const file of HTML_FILES) {
   }
 }
 
-const indexPath = path.join(ROOT, "index.html");
-if (fs.existsSync(indexPath)) {
-  const indexHtml = fs.readFileSync(indexPath, "utf8");
-  for (const id of REQUIRED_IDS_INDEX) {
-    const idRegex = new RegExp(`id=["']${id}["']`);
-    assert(idRegex.test(indexHtml), `index.html has required element #${id}`);
+for (const fileName of ["index.html", "v2.html"]) {
+  const filePath = path.join(ROOT, fileName);
+  if (fs.existsSync(filePath)) {
+    const fileHtml = fs.readFileSync(filePath, "utf8");
+    for (const id of REQUIRED_IDS_INDEX) {
+      const idRegex = new RegExp(`id=["']${id}["']`);
+      assert(idRegex.test(fileHtml), `${fileName} has required element #${id}`);
+    }
+    assert(
+      fileHtml.includes("rhasspy/piper-voices") && fileHtml.includes("bn_BD-google-medium"),
+      `${fileName} configures rhasspy/piper-voices catalog for bn_BD-google-medium`
+    );
+    assert(
+      fileHtml.includes("numThreads = 1"),
+      `${fileName} enforces single-threaded ORT WASM for static hosts without COOP/COEP`
+    );
   }
+}
+
+const v2Path = path.join(ROOT, "v2.html");
+if (fs.existsSync(v2Path)) {
+  const v2Html = fs.readFileSync(v2Path, "utf8");
   assert(
-    indexHtml.includes("rhasspy/piper-voices") && indexHtml.includes("bn_BD-google-medium"),
-    "index.html configures rhasspy/piper-voices catalog for bn_BD-google-medium"
+    v2Html.includes("piperSessionPromises") && v2Html.includes("enqueueWasmInference"),
+    "v2.html BUG-02: serializes Piper WASM inference and deduplicates session loading"
   );
   assert(
-    indexHtml.includes("numThreads = 1"),
-    "index.html enforces single-threaded ORT WASM for static hosts without COOP/COEP"
+    v2Html.includes("preservesPitch = false") && v2Html.includes("lengthScaleMult"),
+    "v2.html BUG-09: enables independent pitch and rate control for Piper WASM"
+  );
+  assert(
+    v2Html.includes("pausedBetweenClauses") && v2Html.includes("pausedSpeechClause"),
+    "v2.html BUG-05: handles inter-clause and mobile SpeechSynthesis pause/resume"
   );
 }
 
