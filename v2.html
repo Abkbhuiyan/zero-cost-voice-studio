@@ -1283,6 +1283,7 @@
           name: "Warm Mentor",
           tag: "F",
           gender: "female",
+          bnWasmSpeakerId: 3,
           desc: "Calm, clear & encouraging",
           aliases: ["mentor", "teacher", "tutor", "female", "woman", "sara", "nadia", "শিক্ষক", "আপা"],
           pitch: 1.04,
@@ -1297,6 +1298,7 @@
           name: "Serious Professor",
           tag: "M",
           gender: "male",
+          bnWasmSpeakerId: 0,
           desc: "Deep, steady & authoritative",
           aliases: ["professor", "prof", "sir", "male", "man", "doctor", "স্যার", "অধ্যাপক"],
           pitch: 0.80,
@@ -1311,6 +1313,7 @@
           name: "Energetic Host",
           tag: "F",
           gender: "female",
+          bnWasmSpeakerId: 1,
           desc: "Bright, upbeat & lively",
           aliases: ["host", "excited", "happy", "cheerful", "presenter", "উপস্থাপক"],
           pitch: 1.18,
@@ -1325,6 +1328,7 @@
           name: "News Anchor",
           tag: "M",
           gender: "male",
+          bnWasmSpeakerId: 9,
           desc: "Crisp, formal & measured",
           aliases: ["anchor", "news", "formal", "reporter", "সংবাদ"],
           pitch: 0.92,
@@ -1339,6 +1343,7 @@
           name: "Soft Storyteller",
           tag: "F",
           gender: "female",
+          bnWasmSpeakerId: 14,
           desc: "Gentle, poetic & reflective",
           aliases: ["story", "storyteller", "calm", "soft", "gentle", "poet", "গল্পকার"],
           pitch: 0.96,
@@ -1353,6 +1358,7 @@
           name: "Wise Elder",
           tag: "M",
           gender: "male",
+          bnWasmSpeakerId: 6,
           desc: "Very deep, slow & thoughtful",
           aliases: ["elder", "grandpa", "old", "wise", "narrator", "দাদু", "বয়স্ক"],
           pitch: 0.70,
@@ -1367,6 +1373,7 @@
           name: "Curious Student",
           tag: "F",
           gender: "female",
+          bnWasmSpeakerId: 12,
           desc: "High-pitched, quick & inquisitive",
           aliases: ["kid", "child", "student", "girl", "young", "ছাত্রী", "শিক্ষার্থী"],
           pitch: 1.32,
@@ -1381,6 +1388,7 @@
           name: "Friendly Buddy",
           tag: "M",
           gender: "male",
+          bnWasmSpeakerId: 8,
           desc: "Casual, warm & conversational",
           aliases: ["buddy", "friend", "boy", "rafi", "casual", "বন্ধু", "ছাত্র"],
           pitch: 1.05,
@@ -1526,9 +1534,9 @@
       // ==========================================
       // 6. CROSS-OS GENDER-AWARE VOICE LOADER
       // ==========================================
-      const MALE_HINTS = /\b(male|man|boy|david|mark|george|james|daniel|alex|fred|guy|christopher|andrew|brian|rishi|pradeep|bashkar|hemant|prabhat|madhur|ravi|arjun|neil|oliver|thomas|lee|aaron|nicky)\b/i;
-      const FEMALE_HINTS = /\b(female|woman|girl|zira|hazel|susan|samantha|victoria|karen|moira|tessa|veena|lekha|nabanita|tanishaa|kalpana|swara|neerja|heera|priya|aria|jenny|emma|ava|sonia|natasha|libby|google us english)\b/i;
-      const NEURAL_QUALITY_HINTS = /\b(natural|neural|online|google|wavenet|enhanced|premium|siri|aria|jenny|ava|emma|sonia|natasha|nabanita|pradeep|tanishaa|bashkar|swara|madhur)\b/i;
+      const MALE_HINTS = /\b(male|man|boy|david|mark|george|james|daniel|alex|fred|guy|christopher|andrew|brian|ryan|liam|william|rishi|pradeep|bashkar|hemant|prabhat|madhur|ravi|arjun|neil|oliver|thomas|lee|aaron|nicky)\b|(?:প্রদ্বীপ|প্রদীপ|ভাস্কর|হেমন্ত|মধুর)/i;
+      const FEMALE_HINTS = /\b(female|woman|girl|zira|hazel|susan|samantha|victoria|karen|moira|tessa|veena|lekha|nabanita|tanishaa|kalpana|swara|neerja|heera|priya|aria|jenny|emma|ava|sonia|natasha|clara|libby|maisie|google us english)\b|(?:নবনীতা|তানিশা|কল্পনা|স্বরা)/i;
+      const NEURAL_QUALITY_HINTS = /\b(natural|neural|online|google|wavenet|enhanced|premium|siri|aria|jenny|ava|emma|sonia|natasha|nabanita|pradeep|tanishaa|bashkar|swara|madhur)\b|(?:নবনীতা|প্রদ্বীপ|প্রদীপ|তানিশা|ভাস্কর)/i;
       const ROBOTIC_LEGACY_HINTS = /\b(espeak|festival|speech-dispatcher)\b/i;
 
       function isNeuralOrNaturalVoice(voice) {
@@ -3590,7 +3598,7 @@
         setStatus(ttsStatus, "Cleared all cached WASM voice models.");
       });
 
-      function pickCachedWasmVoiceForItem(isBangla) {
+      function pickCachedWasmVoiceForItem(isBangla, gender = "female") {
         if (!preferWasmToggle.checked || !vitsModule || storedVoiceIds.size === 0) return null;
         if (isBangla) {
           const bnChoice = wasmBnModelSelect.value;
@@ -3600,12 +3608,14 @@
           }
           return null;
         }
+        const enList = Array.from(storedVoiceIds).filter(id => id.toLowerCase().startsWith("en"));
+        if (enList.length === 0) return null;
+        const genderHint = gender === "male" ? /male|ryan|joe|alan|john|danny|bryce|kusal|norman/i : /female|amy|lessac|jenny|kristin|kathleen|alba|cori|semaine/i;
+        const genderMatch = enList.find(id => genderHint.test(id) && (gender === "male" ? !/female/i.test(id) : true));
+        if (genderMatch) return genderMatch;
         const enChoice = wasmEnModelSelect.value;
         if (storedVoiceIds.has(enChoice)) return enChoice;
-        for (const id of storedVoiceIds) {
-          if (id.toLowerCase().startsWith("en")) return id;
-        }
-        return null;
+        return enList[0];
       }
 
       // BUG-09 FIX: Independent pitch & speaking rate via pitchFactor playbackRate + preservesPitch = false
@@ -3665,9 +3675,13 @@
 
       function getProsodyForPersona(personaObj) {
         const cfg = getResolvedPersonaConfig(personaObj);
+        const wasmSpeakerId = cfg.gender === personaObj.gender
+          ? (typeof personaObj.bnWasmSpeakerId === "number" ? personaObj.bnWasmSpeakerId : (cfg.gender === "female" ? 3 : 0))
+          : (cfg.gender === "female" ? 3 : 0);
         return {
           name: personaObj.name,
           gender: cfg.gender,
+          wasmSpeakerId,
           pitch: cfg.pitch,
           rate: cfg.rate,
           volume: cfg.volume,
@@ -3890,7 +3904,7 @@
         }
 
         const preparedQueue = queue.map((item, idx) => {
-          const wasmVoiceId = pickCachedWasmVoiceForItem(item.isBangla);
+          const wasmVoiceId = pickCachedWasmVoiceForItem(item.isBangla, item.prosody.gender);
           const chosenVoice = pickBaseVoice(item.isBangla, item.prosody.gender);
           const isEdgeNeural = !wasmVoiceId && Boolean(chosenVoice && /online \(natural\)/i.test(chosenVoice.name));
 
@@ -3940,6 +3954,7 @@
             const p = vitsModule.predict({
               text: target.spokenText,
               voiceId: target.wasmVoiceId,
+              speakerId: target.prosody.wasmSpeakerId ?? 0,
               lengthScaleMult: getWasmLengthScaleMult(target.shapedProsody)
             }).catch((err) => {
               lastWasmError = err;
@@ -4036,6 +4051,7 @@
                 wavBlob = await vitsModule.predict({
                   text: item.spokenText,
                   voiceId: item.wasmVoiceId,
+                  speakerId: item.prosody.wasmSpeakerId ?? 0,
                   lengthScaleMult: getWasmLengthScaleMult(item.shapedProsody)
                 });
               }
@@ -4081,7 +4097,7 @@
             utterance.volume = Math.min(1, Math.max(0.1, item.shapedProsody.volume));
             activeUtterance = utterance;
 
-            utterance.lang = item.isBangla ? "bn-BD" : "en-US";
+            utterance.lang = voiceObj ? voiceObj.lang : (item.isBangla ? "bn-BD" : "en-US");
             if (voiceObj) utterance.voice = voiceObj;
 
             const engineTag = isOfflineRetry

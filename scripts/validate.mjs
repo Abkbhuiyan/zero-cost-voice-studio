@@ -173,6 +173,7 @@ function runRuntimeSmokeTest(file, html, scripts) {
     window: null
   };
 
+  const spokenUtterances = [];
   sandbox.window = {
     isSecureContext: true,
     innerWidth: 1280,
@@ -184,11 +185,16 @@ function runRuntimeSmokeTest(file, html, scripts) {
       speaking: false,
       paused: false,
       getVoices: () => [
-        { name: "Microsoft Nabanita Online (Natural) - Bengali (Bangladesh)", lang: "bn-BD", voiceURI: "bn-f", localService: false },
-        { name: "Microsoft Pradeep Online (Natural) - Bengali (Bangladesh)", lang: "bn-BD", voiceURI: "bn-m", localService: false },
+        { name: "Microsoft নবনীতা Online (Natural) - Bangla (Bangladesh)", lang: "bn-BD", voiceURI: "bn-f-edge", localService: false },
+        { name: "Microsoft প্রদ্বীপ Online (Natural) - Bangla (Bangladesh)", lang: "bn-BD", voiceURI: "bn-m-edge", localService: false },
+        { name: "Microsoft তানিশা Online (Natural) - Bengali (India)", lang: "bn-IN", voiceURI: "bn-in-f", localService: false },
+        { name: "Microsoft ভাস্কর Online (Natural) - Bengali (India)", lang: "bn-IN", voiceURI: "bn-in-m", localService: false },
         { name: "Google US English", lang: "en-US", voiceURI: "en-f", localService: true }
       ],
-      speak(u) { if (u && typeof u.onend === "function") u.onend(); },
+      speak(u) {
+        spokenUtterances.push(u);
+        if (u && typeof u.onend === "function") u.onend();
+      },
       cancel() {},
       pause() {},
       resume() {}
@@ -214,14 +220,30 @@ function runRuntimeSmokeTest(file, html, scripts) {
   // Exercise persona buttons, preview, speak, pause, stop, reset, and keyboard shortcuts
   const personaGrid = elements.get("personaGrid");
   assert(personaGrid && personaGrid.children.length === 8, `${file} renders 8 persona buttons`);
+
+  if (file === "index.html" || file === "v2.html") {
+    const bnF = elements.get("bnFemaleSelect");
+    const bnM = elements.get("bnMaleSelect");
+    assert(String(bnF?.value) === "0", `${file} selects localized Edge Bangla female voice (নবনীতা)`);
+    assert(String(bnM?.value) === "1", `${file} selects localized Edge Bangla male voice (প্রদ্বীপ)`);
+  }
+
   if (personaGrid?.children?.[1]) {
-    personaGrid.children[1].click();
+    personaGrid.children[1].click(); // Serious Professor (Male)
   }
 
   const clickIds = ["toggleHubBodyBtn", "togglePreviewBtn", "recheckVoicesNowBtn", "quickTestPersonaBtn", "pauseResumeBtn", "speakBtn", "stopSpeakBtn", "reloadVoicesBtn", "clearBtn"];
   for (const id of clickIds) {
     const el = elements.get(id);
     if (el) el.click();
+  }
+
+  if (file === "index.html" || file === "v2.html") {
+    const profSpeech = spokenUtterances.find(u => u && u.voice);
+    assert(
+      Boolean(profSpeech && profSpeech.voice.voiceURI === "bn-m-edge"),
+      `${file} speaks Male persona with localized Edge Bangla male voice (প্রদ্বীপ)`
+    );
   }
 
   // Trigger Escape & Alt+M shortcuts
@@ -379,6 +401,10 @@ for (const fileName of ["index.html", "v2.html"]) {
     assert(
       fileHtml.includes("numThreads = 1"),
       `${fileName} enforces single-threaded ORT WASM for static hosts without COOP/COEP`
+    );
+    assert(
+      fileHtml.includes("bnWasmSpeakerId: 3") && fileHtml.includes("bnWasmSpeakerId: 0"),
+      `${fileName} maps bn_BD-google-medium female and male speaker IDs per persona`
     );
   }
 }
