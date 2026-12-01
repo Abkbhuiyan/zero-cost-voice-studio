@@ -674,7 +674,7 @@
               <div style="margin-top:8px;">
                 <label for="wasmBnModelSelect" style="font-size:0.79rem;">Bangla Neural Model:</label>
                 <select id="wasmBnModelSelect" style="margin-bottom:6px; padding:7px 10px; font-size:14px;">
-                  <option value="bn_BD-google-medium">🇧🇩 Bengali (Bangladesh) — bn_BD-google-medium (~60 MB)</option>
+                  <option value="bn_BD-google-medium">🇧🇩 Bengali (Bangladesh) — bn_BD-google-medium (~73 MB)</option>
                 </select>
                 <label for="wasmEnModelSelect" style="font-size:0.79rem;">English Neural Model (Optional):</label>
                 <select id="wasmEnModelSelect" style="margin-bottom:6px; padding:7px 10px; font-size:14px;">
@@ -688,7 +688,7 @@
             </div>
             <div>
               <div class="btn-grid" style="margin-bottom:6px;">
-                <button id="downloadBnWasmBtn" class="btn-primary" style="min-height:38px; font-size:0.83rem;">⬇️ Download Bangla (~60MB)</button>
+                <button id="downloadBnWasmBtn" class="btn-primary" style="min-height:38px; font-size:0.83rem;">⬇️ Download Bangla (~73MB)</button>
                 <button id="downloadEnWasmBtn" class="btn-secondary" style="min-height:38px; font-size:0.83rem;">⬇️ Download English</button>
               </div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
@@ -1556,7 +1556,17 @@
             iosAudioUnlocked = true;
           } catch (e) {}
         }
+        const origLabel = reloadVoicesBtn.textContent;
+        reloadVoicesBtn.textContent = "🔄 Scanning...";
         loadVoices(true);
+        setTimeout(() => {
+          loadVoices(true);
+          const bnCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("bn")).length;
+          const enCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("en")).length;
+          reloadVoicesBtn.textContent = `✅ ${allVoices.length} Voices (${bnCount} BN)`;
+          setStatus(ttsStatus, `Reloaded device voices: ${allVoices.length} total (${bnCount} Bangla, ${enCount} English).`, bnCount > 0 ? "active" : "warn");
+          setTimeout(() => { reloadVoicesBtn.textContent = origLabel; }, 2400);
+        }, 350);
       });
 
       resetPrefsBtn.addEventListener("click", () => {
@@ -2827,14 +2837,15 @@
           const hasBnScript = banglaRegex.test(block.text);
           const hasLatinWords = /[a-zA-Z]{2,}/.test(block.text);
           const detectedBanglish = (mode === "banglish") || (mode === "auto" && !hasBnScript && isLikelyBanglishText(block.text));
-          const bothWasmCached = hasCachedBanglaWasm() && hasCachedEnglishWasm();
+          const bnWasmCached = hasCachedBanglaWasm();
+          const enWasmCached = hasCachedEnglishWasm();
 
           let effectiveMode = mode;
           if (mode === "auto") {
             if (detectedBanglish) {
               effectiveMode = "banglish";
-            } else if (bothWasmCached && hasBnScript && hasLatinWords) {
-              effectiveMode = "split";
+            } else if (hasBnScript && hasLatinWords && (enWasmCached || bnWasmCached)) {
+              effectiveMode = (bnWasmCached && !enWasmCached) ? "bn-only" : "split";
             } else if (hasBnScript) {
               effectiveMode = "bn-only";
             } else {
@@ -3033,8 +3044,26 @@
       });
 
       recheckVoicesNowBtn.addEventListener("click", () => {
+        const origLabel = recheckVoicesNowBtn.textContent;
+        recheckVoicesNowBtn.textContent = "🔄 Scanning...";
         loadVoices(true);
-        setTimeout(() => loadVoices(true), 500);
+        setTimeout(() => {
+          loadVoices(true);
+          const bnCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("bn")).length;
+          const enCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("en")).length;
+          recheckVoicesNowBtn.textContent = bnCount > 0
+            ? `✅ Found ${bnCount} BN, ${enCount} EN`
+            : `ℹ️ ${enCount} EN, 0 BN Found`;
+          if (bnCount === 0 && !hasCachedBanglaWasm()) {
+            const extra = (isWindows && !isEdge)
+              ? " Note: Chrome on Windows cannot access Edge's neural voices — use <b>Option 1 (Download Bangla WASM)</b> or <b>Option 2 (Open in Edge)</b>."
+              : " Install the OS Bengali pack or use <b>Option 1 (Offline Browser Neural Voice)</b>.";
+            hubSummaryText.innerHTML =
+              `Scanned <b>${allVoices.length}</b> device voices in <b>${browserName}</b> (${enCount} English, <b>0 Bangla</b>).` + extra;
+          }
+          setStatus(ttsStatus, `Device voice scan complete: ${allVoices.length} total (${bnCount} Bangla, ${enCount} English).`, bnCount > 0 ? "active" : "warn");
+          setTimeout(() => { recheckVoicesNowBtn.textContent = origLabel; }, 2800);
+        }, 450);
       });
 
       const isHttpProtocol = /^https?:$/i.test(window.location.protocol);
@@ -3166,6 +3195,252 @@
       document.addEventListener("visibilitychange", handleReturnFromSettings);
       window.addEventListener("focus", handleReturnFromSettings);
 
+      // Self-contained Piper VITS + OPFS + ONNX Runtime Web engine
+      // Uses rhasspy/piper-voices (which includes bn_BD-google-medium + 190 voices)
+      const PIPER_HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main";
+      const PIPER_WASM_BASE = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
+      const ORT_WASM_BASE = "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
+      const PIPER_VOICE_PATHS = {
+        "bn_BD-google-medium": "bn/bn_BD/google/medium/bn_BD-google-medium.onnx",
+        "en_US-hfc_female-medium": "en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx",
+        "en_US-hfc_male-medium": "en/en_US/hfc_male/medium/en_US-hfc_male-medium.onnx"
+      };
+
+      const piperSessionCache = new Map();
+      let piperPhonemizeFactory = null;
+      let ortLib = null;
+
+      async function getPiperDir(create = true) {
+        const root = await navigator.storage.getDirectory();
+        return await root.getDirectoryHandle("piper", { create });
+      }
+
+      async function fetchWithProgressAndCheck(url, onProgress) {
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} downloading ${url.split("/").pop()}`);
+        }
+        const total = Number(res.headers.get("Content-Length") || 0);
+        if (!res.body) {
+          const blob = await res.blob();
+          onProgress?.({ url, loaded: blob.size, total: total || blob.size });
+          return blob;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.length;
+          onProgress?.({ url, loaded, total: total || loaded });
+        }
+        return new Blob(chunks, { type: res.headers.get("Content-Type") || "application/octet-stream" });
+      }
+
+      function float32ToWavBlob(samples, sampleRate) {
+        const len = samples.length;
+        const headerBytes = 44;
+        const view = new DataView(new ArrayBuffer(len * 2 + headerBytes));
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + len * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, len * 2, true);
+        let offset = headerBytes;
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(offset, s < 0 ? s * 32768 : s * 32767, true);
+          offset += 2;
+        }
+        return new Blob([view.buffer], { type: "audio/wav" });
+      }
+
+      function createPiperVitsAdapter() {
+        return {
+          async stored() {
+            if (!navigator.storage || !navigator.storage.getDirectory) return [];
+            const dir = await getPiperDir(true);
+            const onnxFiles = new Map();
+            const jsonFiles = new Set();
+
+            for await (const [name, handle] of dir.entries()) {
+              if (handle.kind !== "file") continue;
+              if (name === "undefined" || name === "undefined.json") {
+                try { await dir.removeEntry(name); } catch (e) {}
+                continue;
+              }
+              if (name.endsWith(".onnx.json")) {
+                jsonFiles.add(name.slice(0, -10));
+              } else if (name.endsWith(".onnx")) {
+                const f = await handle.getFile();
+                if (f.size < 1024 * 1024) {
+                  // Purge corrupt/incomplete tiny downloads
+                  try { await dir.removeEntry(name); } catch (e) {}
+                } else {
+                  onnxFiles.set(name.slice(0, -5), f.size);
+                }
+              }
+            }
+
+            const validIds = [];
+            for (const id of onnxFiles.keys()) {
+              if (jsonFiles.has(id)) validIds.push(id);
+            }
+            return validIds;
+          },
+
+          async download(voiceId, onProgress) {
+            const relPath = PIPER_VOICE_PATHS[voiceId];
+            if (!relPath) {
+              throw new Error(`Voice '${voiceId}' is not in the Piper model catalog.`);
+            }
+            const jsonBlob = await fetchWithProgressAndCheck(`${PIPER_HF_BASE}/${relPath}.json`);
+            const cfgText = await jsonBlob.text();
+            JSON.parse(cfgText); // validate JSON before storing
+
+            const onnxBlob = await fetchWithProgressAndCheck(`${PIPER_HF_BASE}/${relPath}`, onProgress);
+            if (onnxBlob.size < 1024 * 1024) {
+              throw new Error(`Downloaded model (${onnxBlob.size} bytes) is incomplete.`);
+            }
+
+            const dir = await getPiperDir(true);
+            const jHandle = await dir.getFileHandle(`${voiceId}.onnx.json`, { create: true });
+            const jW = await jHandle.createWritable();
+            await jW.write(cfgText);
+            await jW.close();
+
+            const oHandle = await dir.getFileHandle(`${voiceId}.onnx`, { create: true });
+            const oW = await oHandle.createWritable();
+            await oW.write(onnxBlob);
+            await oW.close();
+
+            piperSessionCache.delete(voiceId);
+          },
+
+          async remove(voiceId) {
+            piperSessionCache.delete(voiceId);
+            const dir = await getPiperDir(true);
+            for (const suffix of [".onnx", ".onnx.json"]) {
+              try { await dir.removeEntry(`${voiceId}${suffix}`); } catch (e) {}
+            }
+          },
+
+          async flush() {
+            piperSessionCache.clear();
+            const root = await navigator.storage.getDirectory();
+            try { await root.removeEntry("piper", { recursive: true }); } catch (e) {}
+          },
+
+          async predict({ text, voiceId, speakerId = 0 }) {
+            const cleanText = (text || "").trim();
+            if (!cleanText) return null;
+
+            if (!piperPhonemizeFactory) {
+              const mod = await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/dist/piper-DeOu3H9E.js/+esm");
+              piperPhonemizeFactory = mod.createPiperPhonemize;
+            }
+            if (!ortLib) {
+              ortLib = await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/+esm");
+              ortLib.env.allowLocalModels = false;
+              // Single-threaded WASM avoids SharedArrayBuffer/COOP/COEP failures on static hosts
+              ortLib.env.wasm.numThreads = 1;
+              ortLib.env.wasm.wasmPaths = ORT_WASM_BASE;
+            }
+
+            let cached = piperSessionCache.get(voiceId);
+            if (!cached) {
+              const dir = await getPiperDir(false);
+              const jsonFile = await (await dir.getFileHandle(`${voiceId}.onnx.json`)).getFile();
+              const cfg = JSON.parse(await jsonFile.text());
+              const onnxFile = await (await dir.getFileHandle(`${voiceId}.onnx`)).getFile();
+              const onnxBuf = await onnxFile.arrayBuffer();
+              const session = await ortLib.InferenceSession.create(onnxBuf, {
+                executionProviders: ["wasm"]
+              });
+              cached = { cfg, session };
+              piperSessionCache.set(voiceId, cached);
+            }
+
+            const { cfg, session } = cached;
+            const espeakVoice = (cfg.espeak && cfg.espeak.voice) || (voiceId.startsWith("bn") ? "bn" : "en-us");
+
+            const phonemeIds = await new Promise((resolve, reject) => {
+              let settled = false;
+              piperPhonemizeFactory({
+                print(line) {
+                  if (settled) return;
+                  try {
+                    const parsed = JSON.parse(line);
+                    if (Array.isArray(parsed.phoneme_ids)) {
+                      settled = true;
+                      resolve(parsed.phoneme_ids);
+                    }
+                  } catch (e) {}
+                },
+                printErr(msg) {
+                  if (!settled && msg && /error|fail|unable/i.test(String(msg))) {
+                    settled = true;
+                    reject(new Error(String(msg)));
+                  }
+                },
+                locateFile(p) {
+                  if (p.endsWith(".wasm")) return `${PIPER_WASM_BASE}.wasm`;
+                  if (p.endsWith(".data")) return `${PIPER_WASM_BASE}.data`;
+                  return p;
+                }
+              }).then(inst => {
+                inst.callMain([
+                  "-l", espeakVoice,
+                  "--input", JSON.stringify([{ text: cleanText }]),
+                  "--espeak_data", "/espeak-ng-data"
+                ]);
+                if (!settled) {
+                  settled = true;
+                  resolve([]);
+                }
+              }).catch(err => {
+                if (!settled) {
+                  settled = true;
+                  reject(err);
+                }
+              });
+            });
+
+            if (!phonemeIds || phonemeIds.length === 0) return null;
+
+            const noiseScale = cfg.inference?.noise_scale ?? 0.667;
+            const lengthScale = cfg.inference?.length_scale ?? 1.0;
+            const noiseW = cfg.inference?.noise_w ?? 0.8;
+            const sampleRate = cfg.audio?.sample_rate ?? 22050;
+
+            const feeds = {
+              input: new ortLib.Tensor("int64", BigInt64Array.from(phonemeIds, BigInt), [1, phonemeIds.length]),
+              input_lengths: new ortLib.Tensor("int64", BigInt64Array.from([BigInt(phonemeIds.length)]), [1]),
+              scales: new ortLib.Tensor("float32", Float32Array.from([noiseScale, lengthScale, noiseW]), [3])
+            };
+            if (cfg.speaker_id_map && Object.keys(cfg.speaker_id_map).length > 0) {
+              feeds.sid = new ortLib.Tensor("int64", BigInt64Array.from([BigInt(speakerId)]), [1]);
+            }
+
+            const result = await session.run(feeds);
+            const pcm = result.output?.data;
+            if (!pcm || pcm.length === 0) return null;
+            return float32ToWavBlob(pcm, sampleRate);
+          }
+        };
+      }
+
       function renderCachedPills() {
         cachedModelsList.innerHTML = "";
         if (storedVoiceIds.size === 0) {
@@ -3198,34 +3473,54 @@
 
       async function initWasmTTS() {
         try {
-          vitsModule = await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web/+esm");
+          if (!navigator.storage || !navigator.storage.getDirectory) {
+            wasmEngineBadge.textContent = "OPFS Unavailable";
+            return;
+          }
+          vitsModule = createPiperVitsAdapter();
           wasmEngineBadge.textContent = "OPFS Ready";
 
           try {
-            const manifest = await vitsModule.voices();
-            if (manifest && typeof manifest === "object") {
-              const keys = Object.keys(manifest);
-              const bnKeys = keys.filter(k => k.toLowerCase().startsWith("bn"));
-              const enKeys = keys.filter(k => k.toLowerCase().startsWith("en_us") || k.toLowerCase().startsWith("en_gb"));
+            const res = await fetch(`${PIPER_HF_BASE}/voices.json`);
+            if (res.ok) {
+              const manifest = await res.json();
+              if (manifest && typeof manifest === "object") {
+                for (const [key, entry] of Object.entries(manifest)) {
+                  const files = entry && entry.files ? Object.keys(entry.files) : [];
+                  const onnxFile = files.find(f => f.endsWith(".onnx"));
+                  if (onnxFile) PIPER_VOICE_PATHS[key] = onnxFile;
+                }
 
-              if (bnKeys.length > 0) {
-                wasmBnModelSelect.innerHTML = "";
-                bnKeys.forEach(k => {
-                  const opt = document.createElement("option");
-                  opt.value = k;
-                  opt.textContent = `🇧🇩 ${k}`;
-                  wasmBnModelSelect.appendChild(opt);
-                });
-              }
-              if (enKeys.length > 0) {
-                wasmEnModelSelect.innerHTML = "";
-                enKeys.slice(0, 12).forEach(k => {
-                  const opt = document.createElement("option");
-                  opt.value = k;
-                  opt.textContent = `🇺🇸 ${k}`;
-                  if (k === "en_US-hfc_female-medium") opt.selected = true;
-                  wasmEnModelSelect.appendChild(opt);
-                });
+                const keys = Object.keys(PIPER_VOICE_PATHS);
+                const bnKeys = keys.filter(k => k.toLowerCase().startsWith("bn"));
+                const enKeys = keys.filter(k => k.toLowerCase().startsWith("en_us") || k.toLowerCase().startsWith("en_gb"));
+
+                if (bnKeys.length > 0) {
+                  const curBn = wasmBnModelSelect.value;
+                  wasmBnModelSelect.innerHTML = "";
+                  bnKeys.forEach(k => {
+                    const opt = document.createElement("option");
+                    opt.value = k;
+                    const sizeBytes = manifest[k]?.files?.[PIPER_VOICE_PATHS[k]]?.size_bytes;
+                    const sizeLabel = sizeBytes ? ` (~${Math.round(sizeBytes / (1024 * 1024))} MB)` : "";
+                    opt.textContent = `🇧🇩 ${k}${sizeLabel}`;
+                    if (k === curBn) opt.selected = true;
+                    wasmBnModelSelect.appendChild(opt);
+                  });
+                }
+                if (enKeys.length > 0) {
+                  const curEn = wasmEnModelSelect.value;
+                  wasmEnModelSelect.innerHTML = "";
+                  enKeys.slice(0, 14).forEach(k => {
+                    const opt = document.createElement("option");
+                    opt.value = k;
+                    const sizeBytes = manifest[k]?.files?.[PIPER_VOICE_PATHS[k]]?.size_bytes;
+                    const sizeLabel = sizeBytes ? ` (~${Math.round(sizeBytes / (1024 * 1024))} MB)` : "";
+                    opt.textContent = `🇺🇸 ${k}${sizeLabel}`;
+                    if (k === curEn || (!curEn && k === "en_US-hfc_female-medium")) opt.selected = true;
+                    wasmEnModelSelect.appendChild(opt);
+                  });
+                }
               }
             }
           } catch (e) {}
@@ -3233,7 +3528,7 @@
           await refreshStoredWasmVoices();
           loadVoices(false);
         } catch (err) {
-          wasmEngineBadge.textContent = "Offline / No CDN";
+          wasmEngineBadge.textContent = "Offline / No OPFS";
         }
       }
 
@@ -3447,6 +3742,7 @@
         // 2-clause sliding window lookahead cache for zero-gap WASM synthesis
         const wasmPrefetchCache = new Map();
 
+        let lastWasmError = null;
         function ensureWasmPrefetched(startIdx) {
           if (!vitsModule) return;
           for (let offset = 0; offset <= 2; offset++) {
@@ -3458,7 +3754,11 @@
             const p = vitsModule.predict({
               text: target.spokenText,
               voiceId: target.wasmVoiceId
-            }).catch(() => null);
+            }).catch((err) => {
+              lastWasmError = err;
+              console.warn("WASM prefetch error:", err);
+              return null;
+            });
             wasmPrefetchCache.set(targetIdx, p);
           }
           // Prune completed entries
@@ -3563,13 +3863,15 @@
               }
             } catch (wasmErr) {
               if (mySession !== playbackSessionId || ttsCancelledByUser) return;
+              lastWasmError = wasmErr;
               console.warn("WASM synthesis fallback to OS/Edge TTS:", wasmErr);
             }
           }
 
           // TIER 2 & 3: Edge Neural / Native OS Voice / Offline Local Failover
           if (!synth) {
-            finishAll("No cached WASM voice and Device TTS is unsupported in this browser.", "error");
+            const errSuffix = lastWasmError ? ` (${lastWasmError.message || lastWasmError})` : "";
+            finishAll(`WASM synthesis failed${errSuffix} and Device TTS is unsupported in this browser.`, "error");
             return;
           }
 
@@ -3670,9 +3972,23 @@
         }
       });
 
+      let wasmAudioUnlocked = false;
+      const SILENT_WAV_URI = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
       speakBtn.addEventListener("click", () => {
         const text = ttsInput.value.trim();
         if (!text) return;
+
+        if (!wasmAudioUnlocked && (hasCachedBanglaWasm() || hasCachedEnglishWasm())) {
+          try {
+            wasmAudioPlayer.src = SILENT_WAV_URI;
+            const p = wasmAudioPlayer.play();
+            if (p && typeof p.then === "function") {
+              p.then(() => { wasmAudioPlayer.pause(); }).catch(() => {});
+            }
+            wasmAudioUnlocked = true;
+          } catch (e) {}
+        }
 
         const wasListening = isUserListening;
         if (wasListening && recognition) {

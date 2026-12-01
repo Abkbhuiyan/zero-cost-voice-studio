@@ -2132,8 +2132,17 @@
       });
 
       recheckVoicesNowBtn.addEventListener("click", () => {
+        const origLabel = recheckVoicesNowBtn.textContent;
+        recheckVoicesNowBtn.textContent = "🔄 Scanning...";
         loadVoices();
-        setTimeout(loadVoices, 500);
+        setTimeout(() => {
+          loadVoices();
+          const bnCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("bn")).length;
+          const enCount = allVoices.filter(v => normalizeLangTag(v.lang).startsWith("en")).length;
+          recheckVoicesNowBtn.textContent = bnCount > 0 ? `✅ Found ${bnCount} BN, ${enCount} EN` : `ℹ️ ${enCount} EN, 0 BN Found`;
+          setStatus(ttsStatus, `Device voice scan complete: ${allVoices.length} total (${bnCount} Bangla, ${enCount} English).`, bnCount > 0 ? "active" : "warn");
+          setTimeout(() => { recheckVoicesNowBtn.textContent = origLabel; }, 2600);
+        }, 450);
       });
 
       // Configure Approach 3 Edge Launcher
@@ -2260,7 +2269,194 @@
       document.addEventListener("visibilitychange", handleReturnFromSettings);
       window.addEventListener("focus", handleReturnFromSettings);
 
-      // Approach 2: WebAssembly VITS + OPFS Cache Controller
+      // Approach 2: Self-contained Piper VITS + OPFS + ONNX Runtime Web engine
+      const PIPER_HF_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main";
+      const PIPER_WASM_BASE = "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
+      const ORT_WASM_BASE = "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/";
+      const PIPER_VOICE_PATHS = {
+        "bn_BD-google-medium": "bn/bn_BD/google/medium/bn_BD-google-medium.onnx",
+        "en_US-hfc_female-medium": "en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx",
+        "en_US-hfc_male-medium": "en/en_US/hfc_male/medium/en_US-hfc_male-medium.onnx"
+      };
+      const piperSessionCache = new Map();
+      let piperPhonemizeFactory = null;
+      let ortLib = null;
+
+      async function getPiperDir(create = true) {
+        const root = await navigator.storage.getDirectory();
+        return await root.getDirectoryHandle("piper", { create });
+      }
+
+      async function fetchWithProgressAndCheck(url, onProgress) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${url.split("/").pop()}`);
+        const total = Number(res.headers.get("Content-Length") || 0);
+        if (!res.body) {
+          const blob = await res.blob();
+          onProgress?.({ url, loaded: blob.size, total: total || blob.size });
+          return blob;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.length;
+          onProgress?.({ url, loaded, total: total || loaded });
+        }
+        return new Blob(chunks, { type: res.headers.get("Content-Type") || "application/octet-stream" });
+      }
+
+      function float32ToWavBlob(samples, sampleRate) {
+        const len = samples.length;
+        const view = new DataView(new ArrayBuffer(len * 2 + 44));
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + len * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, len * 2, true);
+        let offset = 44;
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(offset, s < 0 ? s * 32768 : s * 32767, true);
+          offset += 2;
+        }
+        return new Blob([view.buffer], { type: "audio/wav" });
+      }
+
+      function createPiperVitsAdapter() {
+        return {
+          async stored() {
+            if (!navigator.storage || !navigator.storage.getDirectory) return [];
+            const dir = await getPiperDir(true);
+            const onnxFiles = new Map();
+            const jsonFiles = new Set();
+            for await (const [name, handle] of dir.entries()) {
+              if (handle.kind !== "file") continue;
+              if (name === "undefined" || name === "undefined.json") {
+                try { await dir.removeEntry(name); } catch (e) {}
+                continue;
+              }
+              if (name.endsWith(".onnx.json")) jsonFiles.add(name.slice(0, -10));
+              else if (name.endsWith(".onnx")) {
+                const f = await handle.getFile();
+                if (f.size < 1024 * 1024) {
+                  try { await dir.removeEntry(name); } catch (e) {}
+                } else {
+                  onnxFiles.set(name.slice(0, -5), f.size);
+                }
+              }
+            }
+            const validIds = [];
+            for (const id of onnxFiles.keys()) {
+              if (jsonFiles.has(id)) validIds.push(id);
+            }
+            return validIds;
+          },
+          async download(voiceId, onProgress) {
+            const relPath = PIPER_VOICE_PATHS[voiceId];
+            if (!relPath) throw new Error(`Voice '${voiceId}' is not in the Piper model catalog.`);
+            const jsonBlob = await fetchWithProgressAndCheck(`${PIPER_HF_BASE}/${relPath}.json`);
+            const cfgText = await jsonBlob.text();
+            JSON.parse(cfgText);
+            const onnxBlob = await fetchWithProgressAndCheck(`${PIPER_HF_BASE}/${relPath}`, onProgress);
+            if (onnxBlob.size < 1024 * 1024) throw new Error(`Downloaded model (${onnxBlob.size} bytes) is incomplete.`);
+            const dir = await getPiperDir(true);
+            const jW = await (await dir.getFileHandle(`${voiceId}.onnx.json`, { create: true })).createWritable();
+            await jW.write(cfgText);
+            await jW.close();
+            const oW = await (await dir.getFileHandle(`${voiceId}.onnx`, { create: true })).createWritable();
+            await oW.write(onnxBlob);
+            await oW.close();
+            piperSessionCache.delete(voiceId);
+          },
+          async remove(voiceId) {
+            piperSessionCache.delete(voiceId);
+            const dir = await getPiperDir(true);
+            for (const suffix of [".onnx", ".onnx.json"]) {
+              try { await dir.removeEntry(`${voiceId}${suffix}`); } catch (e) {}
+            }
+          },
+          async flush() {
+            piperSessionCache.clear();
+            const root = await navigator.storage.getDirectory();
+            try { await root.removeEntry("piper", { recursive: true }); } catch (e) {}
+          },
+          async predict({ text, voiceId, speakerId = 0 }) {
+            const cleanText = (text || "").trim();
+            if (!cleanText) return null;
+            if (!piperPhonemizeFactory) {
+              const mod = await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/dist/piper-DeOu3H9E.js/+esm");
+              piperPhonemizeFactory = mod.createPiperPhonemize;
+            }
+            if (!ortLib) {
+              ortLib = await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/+esm");
+              ortLib.env.allowLocalModels = false;
+              ortLib.env.wasm.numThreads = 1;
+              ortLib.env.wasm.wasmPaths = ORT_WASM_BASE;
+            }
+            let cached = piperSessionCache.get(voiceId);
+            if (!cached) {
+              const dir = await getPiperDir(false);
+              const cfg = JSON.parse(await (await (await dir.getFileHandle(`${voiceId}.onnx.json`)).getFile()).text());
+              const onnxBuf = await (await (await dir.getFileHandle(`${voiceId}.onnx`)).getFile()).arrayBuffer();
+              const session = await ortLib.InferenceSession.create(onnxBuf, { executionProviders: ["wasm"] });
+              cached = { cfg, session };
+              piperSessionCache.set(voiceId, cached);
+            }
+            const { cfg, session } = cached;
+            const espeakVoice = (cfg.espeak && cfg.espeak.voice) || (voiceId.startsWith("bn") ? "bn" : "en-us");
+            const phonemeIds = await new Promise((resolve, reject) => {
+              let settled = false;
+              piperPhonemizeFactory({
+                print(line) {
+                  if (settled) return;
+                  try {
+                    const parsed = JSON.parse(line);
+                    if (Array.isArray(parsed.phoneme_ids)) { settled = true; resolve(parsed.phoneme_ids); }
+                  } catch (e) {}
+                },
+                printErr(msg) {
+                  if (!settled && msg && /error|fail|unable/i.test(String(msg))) { settled = true; reject(new Error(String(msg))); }
+                },
+                locateFile(p) {
+                  if (p.endsWith(".wasm")) return `${PIPER_WASM_BASE}.wasm`;
+                  if (p.endsWith(".data")) return `${PIPER_WASM_BASE}.data`;
+                  return p;
+                }
+              }).then(inst => {
+                inst.callMain(["-l", espeakVoice, "--input", JSON.stringify([{ text: cleanText }]), "--espeak_data", "/espeak-ng-data"]);
+                if (!settled) { settled = true; resolve([]); }
+              }).catch(err => { if (!settled) { settled = true; reject(err); } });
+            });
+            if (!phonemeIds || phonemeIds.length === 0) return null;
+            const feeds = {
+              input: new ortLib.Tensor("int64", BigInt64Array.from(phonemeIds, BigInt), [1, phonemeIds.length]),
+              input_lengths: new ortLib.Tensor("int64", BigInt64Array.from([BigInt(phonemeIds.length)]), [1]),
+              scales: new ortLib.Tensor("float32", Float32Array.from([cfg.inference?.noise_scale ?? 0.667, cfg.inference?.length_scale ?? 1.0, cfg.inference?.noise_w ?? 0.8]), [3])
+            };
+            if (cfg.speaker_id_map && Object.keys(cfg.speaker_id_map).length > 0) {
+              feeds.sid = new ortLib.Tensor("int64", BigInt64Array.from([BigInt(speakerId)]), [1]);
+            }
+            const result = await session.run(feeds);
+            const pcm = result.output?.data;
+            if (!pcm || pcm.length === 0) return null;
+            return float32ToWavBlob(pcm, cfg.audio?.sample_rate ?? 22050);
+          }
+        };
+      }
+
       function renderCachedPills() {
         cachedModelsList.innerHTML = "";
         if (storedVoiceIds.size === 0) {
@@ -2292,34 +2488,46 @@
 
       async function initWasmTTS() {
         try {
-          vitsModule = await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web/+esm");
+          if (!navigator.storage || !navigator.storage.getDirectory) {
+            wasmEngineBadge.textContent = "OPFS Unavailable";
+            return;
+          }
+          vitsModule = createPiperVitsAdapter();
           wasmEngineBadge.textContent = "OPFS Ready";
 
           try {
-            const manifest = await vitsModule.voices();
-            if (manifest && typeof manifest === "object") {
-              const keys = Object.keys(manifest);
-              const bnKeys = keys.filter(k => k.toLowerCase().startsWith("bn"));
-              const enKeys = keys.filter(k => k.toLowerCase().startsWith("en_us") || k.toLowerCase().startsWith("en_gb"));
+            const res = await fetch(`${PIPER_HF_BASE}/voices.json`);
+            if (res.ok) {
+              const manifest = await res.json();
+              if (manifest && typeof manifest === "object") {
+                for (const [key, entry] of Object.entries(manifest)) {
+                  const files = entry && entry.files ? Object.keys(entry.files) : [];
+                  const onnxFile = files.find(f => f.endsWith(".onnx"));
+                  if (onnxFile) PIPER_VOICE_PATHS[key] = onnxFile;
+                }
+                const keys = Object.keys(PIPER_VOICE_PATHS);
+                const bnKeys = keys.filter(k => k.toLowerCase().startsWith("bn"));
+                const enKeys = keys.filter(k => k.toLowerCase().startsWith("en_us") || k.toLowerCase().startsWith("en_gb"));
 
-              if (bnKeys.length > 0) {
-                wasmBnModelSelect.innerHTML = "";
-                bnKeys.forEach(k => {
-                  const opt = document.createElement("option");
-                  opt.value = k;
-                  opt.textContent = `🇧🇩 ${k}`;
-                  wasmBnModelSelect.appendChild(opt);
-                });
-              }
-              if (enKeys.length > 0) {
-                wasmEnModelSelect.innerHTML = "";
-                enKeys.slice(0, 12).forEach(k => {
-                  const opt = document.createElement("option");
-                  opt.value = k;
-                  opt.textContent = `🇺🇸 ${k}`;
-                  if (k === "en_US-hfc_female-medium") opt.selected = true;
-                  wasmEnModelSelect.appendChild(opt);
-                });
+                if (bnKeys.length > 0) {
+                  wasmBnModelSelect.innerHTML = "";
+                  bnKeys.forEach(k => {
+                    const opt = document.createElement("option");
+                    opt.value = k;
+                    opt.textContent = `🇧🇩 ${k}`;
+                    wasmBnModelSelect.appendChild(opt);
+                  });
+                }
+                if (enKeys.length > 0) {
+                  wasmEnModelSelect.innerHTML = "";
+                  enKeys.slice(0, 12).forEach(k => {
+                    const opt = document.createElement("option");
+                    opt.value = k;
+                    opt.textContent = `🇺🇸 ${k}`;
+                    if (k === "en_US-hfc_female-medium") opt.selected = true;
+                    wasmEnModelSelect.appendChild(opt);
+                  });
+                }
               }
             }
           } catch (e) {}
@@ -2327,7 +2535,7 @@
           await refreshStoredWasmVoices();
           loadVoices();
         } catch (err) {
-          wasmEngineBadge.textContent = "Offline / No CDN";
+          wasmEngineBadge.textContent = "Offline / No OPFS";
         }
       }
 

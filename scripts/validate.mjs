@@ -212,7 +212,7 @@ function runRuntimeSmokeTest(file, html, scripts) {
     personaGrid.children[1].click();
   }
 
-  const clickIds = ["toggleHubBodyBtn", "togglePreviewBtn", "speakBtn", "stopSpeakBtn", "reloadVoicesBtn", "clearBtn"];
+  const clickIds = ["toggleHubBodyBtn", "togglePreviewBtn", "recheckVoicesNowBtn", "speakBtn", "stopSpeakBtn", "reloadVoicesBtn", "clearBtn"];
   for (const id of clickIds) {
     const el = elements.get(id);
     if (el) el.click();
@@ -272,6 +272,14 @@ if (fs.existsSync(indexPath)) {
     const idRegex = new RegExp(`id=["']${id}["']`);
     assert(idRegex.test(indexHtml), `index.html has required element #${id}`);
   }
+  assert(
+    indexHtml.includes("rhasspy/piper-voices") && indexHtml.includes("bn_BD-google-medium"),
+    "index.html configures rhasspy/piper-voices catalog for bn_BD-google-medium"
+  );
+  assert(
+    indexHtml.includes("numThreads = 1"),
+    "index.html enforces single-threaded ORT WASM for static hosts without COOP/COEP"
+  );
 }
 
 if (failures > 0) {
