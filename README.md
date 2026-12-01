@@ -1,59 +1,60 @@
-# English & বাংলা Unified Persona Voice Studio
+# Zero-Cost Voice Studio (`English & বাংলা Academic Voice Studio`)
 
-A **zero-cost, zero-backend** bilingual (**English + Bangla / বাংলা**) Text-to-Speech (TTS) and Speech-to-Text (STT) studio built in a single standalone HTML file ([`voice-studio-unified.html`](voice-studio-unified.html)).
+A **zero-cost, zero-backend** bilingual (**English + বাংলা + Banglish**) Text-to-Speech (TTS) and Speech-to-Text (STT) web studio.
+
+- **Production Release:** [`index.html`](index.html) *(4,062 lines — recommended entry point, ready for GitHub Pages)*
+- **Initial Unified Prototype:** [`voice-studio-unified.html`](voice-studio-unified.html) *(2,904 lines — earlier baseline)*
 
 Designed to run with **zero API keys and zero server inference costs** by combining browser-cached WebAssembly neural voices (Piper VITS via OPFS), Microsoft Edge built-in neural voices, native OS TTS voice packs, and the Web Speech API.
 
 ---
 
-## Key Features
+## What's New in [`index.html`](index.html) (Production Release)
 
-### 1. Three-Tier Zero-Cost TTS Architecture
-The playback engine (`speakSmart`) automatically routes synthesis across three fallback tiers:
+Compared to the earlier [`voice-studio-unified.html`](voice-studio-unified.html) baseline, [`index.html`](index.html) adds:
+
+- **2-Clause Lookahead WASM Playback Engine**: Prefetches upcoming Piper VITS audio clauses (`wasmPrefetchCache`) for gapless playback, adds **Pause / Resume** across both WASM `<audio>` and `speechSynthesis`, a live **playback progress meter**, a clause stall watchdog with automatic local-voice failover, and clean WASM audio cancellation in `stopSpeaking()`.
+- **Banglish ↔ বাংলা Phonetic Engine**:
+  - Automatic detection (`isLikelyBanglishText`) and phonetic conversion (`convertBanglishToBangla`) so Romanized Bangla (e.g., *"Ami ajke physics er f=ma sutro niye alochona korbo"*) speaks naturally on Bangla voices.
+  - Optional **Romanized Banglish STT output** (`banglaToRomanBanglish`) and one-click **Save `.txt`** transcript download.
+  - Residual Latin word transliteration (`transliterateResidualLatinForBanglaWasm`) when only the Bangla WASM model is cached.
+- **Natural Prosody Humanizer & Smart Chunk Planner**:
+  - 3 naturalization modes (`balanced`, `expressive`, `off`) with question/exclamation/ellipsis/aside intonation contours, subtle wave drift, and Edge Neural pitch-to-rate/pause compensation.
+  - Anti-stall chunk planner (`planOptimalChunks`) splitting long sentences at punctuation/conjunctions and merging short fragments (`< 26` chars).
+- **Expanded Academic Normalization & Spoken Preview**:
+  - Adds chemistry state tags `(s)/(l)/(g)/(aq)`, polyatomic parentheses (`Ca(OH)2`), stoichiometric coefficients (`2H2O`), geometry (`△ABC`, `∠ABC`), calculus (`dy/dx`, `d²y/dx²`), inverse trig (`sin⁻¹`), set/logic symbols (`∀`, `∃`, `⇒`, `ℝ`), Roman numerals (`Chapter IV` / `অধ্যায় IV`), numeric ranges (`পৃষ্ঠা 12-18`), ratios (`1:2`), leading-dot decimals (`.05`), and configurable Bangla decimal reading (`দশমিক` vs `পয়েন্ট`).
+  - **Preview Spoken Output** panel (`phoneticPreviewBox`) + **7 Academic & Language Presets** (Physics, Chemistry, Math, Banglish, Pure English, Pure বাংলা, Classroom Dialogue).
+- **Per-Persona Persistent Profiles & Storage Guardrails**:
+  - Each of the 8 personas persists its own gender override, pitch, speed, volume, sentence pause, and humanization mode (`academic_voice_studio_release_v1`), with per-persona factory reset.
+  - Checks `navigator.deviceMemory` and `navigator.storage.estimate()` / `persist()` before caching WASM models.
+
+---
+
+## Core Architecture
+
+### 1. Three-Tier Zero-Cost TTS Fallback
+The playback engine (`speakSmart`) routes each clause through three zero-cost tiers:
 
 | Priority | Engine | How It Works | Cost / Offline Support |
 | :--- | :--- | :--- | :--- |
-| **Tier 1** | **Browser Neural WASM (OPFS)** | Downloads open-source **Piper VITS** models via `@diffusionstudio/vits-web` (`bn_BD-google-medium`, `en_US-hfc_female-medium`, `en_US-hfc_male-medium`) into the browser's Origin Private File System (OPFS). | **$0** • **100% Offline** after first model download |
-| **Tier 2** | **Microsoft Edge Neural Voices** | Detects desktop Microsoft Edge and uses built-in `Online (Natural)` neural voices (e.g., *Pradeep* and *Nabanita* for Bangla) via `window.speechSynthesis`. Includes a `microsoft-edge:` quick-launch button from other desktop browsers. | **$0** • Zero download |
-| **Tier 3** | **Native OS Voice Packs** | Scans device voices across Windows, macOS, Linux (`speech-dispatcher` / `espeak-ng`), Android (Google/Samsung TTS), and iOS/iPadOS with OS-specific settings deep links (`ms-settings:speech`, Android TTS intent) and automatic re-scan on tab return (`visibilitychange` / `focus`). | **$0** • Offline OS voices |
+| **Tier 1** | **Browser Neural WASM (OPFS)** | Downloads open-source **Piper VITS** models via `@diffusionstudio/vits-web` (`bn_BD-google-medium`, `en_US-hfc_female-medium`, `en_US-hfc_male-medium`) into Origin Private File System (OPFS). | **$0** • **100% Offline** after download |
+| **Tier 2** | **Microsoft Edge Neural Voices** | Detects desktop Microsoft Edge and uses built-in `Online (Natural)` neural voices (e.g., *Pradeep* and *Nabanita* for Bangla) via `window.speechSynthesis`. Includes a `microsoft-edge:` launcher for other desktop browsers. | **$0** • Zero download |
+| **Tier 3** | **Native OS Voice Packs** | Scans device voices across Windows, macOS, Linux (`speech-dispatcher` / `espeak-ng`), Android, and iOS/iPadOS—scoring neural/natural (`✨`) voices first—with OS settings deep links and auto-rescan on tab return. | **$0** • Offline OS voices |
 
-### 2. Eight Voice Personas & Live Prosody Tuner
-Even with a single female and male base voice, distinct character delivery is created by shaping **pitch**, **rate**, **volume**, and **clause pause (`pauseMs`)** with `localStorage` persistence (`persona_voice_studio_v5`):
+### 2. Eight Voice Personas
 - **Warm Mentor** (F) • **Serious Professor** (M) • **Energetic Host** (F) • **News Anchor** (M)
 - **Soft Storyteller** (F) • **Wise Elder** (M) • **Curious Student** (F) • **Friendly Buddy** (M)
-- Supports base gender override (`preset`, `female`, `male`) and 4 language routing modes:
-  - `smart-single` (best for mixed EN + বাংলা)
-  - `force-bn` (always Bangla base voice)
-  - `force-en` (always English base voice)
-  - `split` (auto-switches EN & বাংলা segments via `splitTextByLanguage`)
+- Supports `[PersonaName]: ...` multi-speaker dialogue tags with English & Bangla aliases (`[Professor]:`, `[Student]:`, `[Mentor]:`, `[শিক্ষক]:`, `[স্যার]:`).
 
-### 3. Multi-Persona Dialogue Mode
-Supports inline speaker tags (`[PersonaName]: ...`) with English and Bangla aliases (e.g., `[Professor]:`, `[Student]:`, `[Mentor]:`, `[শিক্ষক]:`, `[স্যার]:`), automatically switching speaker gender, prosody, and inter-turn pauses.
-
-### 4. Bilingual Math, Chemistry & Science Normalizer
-`normalizeMathAndScience()` converts symbolic expressions into natural spoken English or Bangla before synthesis:
-- **Subscripts & Chemical Formulas**: `H₂O`, `CO₂`, `H2SO4`, `NaCl`, `CaCO3`, etc.
-- **Compound SI/CGS Units**: `m/s`, `ms⁻¹`, `m/s²`, `ms⁻²`, `kg·m/s²`, `N/m²`, `J/s`, `rad/s²`, `mol/L`, `°C`, `°F`, `ms` in three modes (`smart`, `expanded`, `symbolic`).
-- **Algebra & Functions**: `f(x)`, coefficients like `2x`, `4ac`, `½at²`, trig/log functions (`sin`, `cos`, `tan`, `log`, `ln`), positive/negative exponents (`10⁻³`, `x²`), Unicode fractions (`½`, `⅓`, `⅔`, `¼`, `¾`), Greek letters (`π`, `θ`, `α`, `Δ`, `Ω`), and math operators.
-
-### 5. Cross-Platform Speech-to-Text (STT)
-- Uses `SpeechRecognition` / `webkitSpeechRecognition` with modes for **Mixed (বাংলা + English via `bn-BD`)**, `en-US`, `bn-BD`, and `bn-IN`.
-- Continuous auto-restart loop (automatically disabled by default on iOS Safari), duplicate final segment filtering (`1200 ms` window), and **Screen Wake Lock** (`navigator.wakeLock`) while actively listening.
-- Automatically pauses mic input during TTS playback and resumes afterward (on supported platforms), plus one-click **"Speak Recognized Text with Active Persona"**.
-
-### 6. Cross-OS Diagnostics & Shortcuts
-- Detects OS (`Windows`, `macOS`, `Linux`, `ChromeOS`, `Android`, `iOS`, `iPadOS`), form factor, browser (`Edge`, `Chrome`, `Safari`, `Firefox`), in-app browsers, standalone PWA mode, and `window.isSecureContext`.
-- Includes an interactive microphone permission tester (`getUserMedia`).
-- **Keyboard shortcuts**:
-  - `Ctrl` / `⌘` + `Enter` inside the TTS text area → Speak
-  - `Esc` → Stop speaking / listening
-  - `Alt` + `M` → Toggle microphone
+### 3. Bilingual Speech-to-Text (STT)
+- Uses `SpeechRecognition` / `webkitSpeechRecognition` for **Mixed (বাংলা + English via `bn-BD`)**, `en-US`, `bn-BD`, and `bn-IN`.
+- Continuous auto-restart with exponential backoff on `no-speech`/`aborted`, `1200 ms` duplicate final-segment filtering, **Screen Wake Lock** (`navigator.wakeLock`), automatic mic pause/resume around TTS playback, **Save `.txt`**, and one-click **Speak with Persona**.
 
 ---
 
 ## Quick Start
 
-Because browser Microphone / STT APIs require a **secure context** (`https://` or `http://localhost`), serve the project locally rather than opening via `file://` when testing STT:
+Browser Microphone / STT APIs require a **secure context** (`https://` or `http://localhost`). Serve the directory locally:
 
 ```bash
 # Option 1: Python built-in server
@@ -63,28 +64,21 @@ python -m http.server 8080
 npx serve .
 ```
 
-Then open `http://localhost:8080/voice-studio-unified.html` in Chrome, Microsoft Edge, or Safari.
+Then open `http://localhost:8080/` (loads [`index.html`](index.html) automatically) in Chrome, Microsoft Edge, or Safari.
 
-> **Note:** Opening `voice-studio-unified.html` directly via `file://` still works for local TTS on desktop, while hosting on GitHub Pages, Cloudflare Pages, or Netlify provides HTTPS for mobile/tablet microphone access.
+### Keyboard Shortcuts
+- `Ctrl` / `⌘` + `Enter` inside the TTS text box → Speak
+- `Esc` → Stop listening / speaking
+- `Alt` + `M` → Toggle microphone
 
 ---
 
-## Codebase Analysis & Production Readiness Roadmap
+## Remaining Production Hardening Roadmap
 
-An analysis of [`voice-studio-unified.html`](voice-studio-unified.html) (2,904 lines) highlights both what is already working well and the key items to address on the path to production:
-
-### Current Strengths
-- Zero external backend dependencies; all UI, prosody state, dialogue parsing, math normalization, and WASM voice caching run client-side.
-- Gesture-safe iOS/Safari `<audio id="wasmAudioPlayer" playsinline>` playback pattern and `speechSynthesis` keep-alive interval for desktop Chromium long-utterance stalls.
-- Thoughtful platform guardrails (in-app browser detection, iOS standalone PWA warning, HTTPS enforcement check for mobile STT).
-
-### Known Gaps & Next Steps for Production
-1. **WASM Audio Stop Bug (`stopSpeaking`)**: `stopSpeaking()` cancels `window.speechSynthesis` and clears timers, but does not pause/reset `wasmAudioPlayer`. Calling `wasmAudioPlayer.pause()` and `wasmAudioPlayer.currentTime = 0` inside `stopSpeaking()` (and revoking/clearing pending playback promises) will ensure Tier 1 WASM playback stops immediately on `Stop` or `Esc`.
-2. **Duplicate Reset in `speakSmart`**: `wasmAudioPlayer.pause(); wasmAudioPlayer.currentTime = 0;` currently appears twice in a row at the start of `speakSmart()`.
-3. **True Offline & Browser-Independent STT**: Web Speech API (`SpeechRecognition`) relies on vendor cloud services, requires internet connectivity, and is unsupported on Firefox and restricted in iOS PWAs/in-app browsers. Adding a client-side WASM STT fallback (e.g., Whisper / Moonshine / Sherpa-ONNX via WebAssembly + WebGPU/AudioWorklet) will make both TTS **and** STT 100% offline and cross-browser.
-4. **Local Asset Bundling & Service Worker (PWA)**: `@diffusionstudio/vits-web` is currently imported from `cdn.jsdelivr.net`. Bundling dependencies locally, adding a `manifest.json` + Service Worker, and modularizing JS/CSS out of the single HTML file will enable true offline app-shell loading and version pinning.
-5. **WASM Voice Variety & Pitch Shifting**: Currently `wasmBnModelSelect` lists one Bangla model (`bn_BD-google-medium`), and WASM persona pitch is approximated via `playbackRate` + `preservesPitch`. Integrating distinct male/female Bangla VITS checkpoints or Web Audio API formant/pitch processing will improve multi-persona dialogue separation in offline WASM mode.
-6. **Automated Testing**: Extracting the math/science normalizer, clause splitter, and dialogue parser into ES modules allows unit testing with Vitest/Jest across edge cases.
+1. **Keyboard `Esc` Handler for WASM Playback**: In [`index.html`](index.html), the `Escape` key handler currently checks `if (synth && synth.speaking) stopSpeaking();`—updating that condition to also check `activePlaybackEngine` will let `Esc` stop Tier 1 WASM audio directly (the **Stop** button already stops both engines cleanly).
+2. **True Offline & Cross-Browser STT**: Web Speech API (`SpeechRecognition`) is cloud-backed by browser vendors and unsupported on Firefox or iOS standalone PWAs. Adding a client-side WASM STT fallback (e.g., Whisper / Moonshine / Sherpa-ONNX) will make both TTS and STT 100% offline.
+3. **Self-Hosted Dependencies & PWA App Shell**: `@diffusionstudio/vits-web` is loaded from `cdn.jsdelivr.net`. Bundling it locally with a `manifest.json` and Service Worker will allow completely offline initial app loads.
+4. **Modularization & Unit Tests**: Extracting the Banglish phonetic converter, academic math/chemistry normalizer, and chunk planner into ES modules enables automated unit testing (e.g., with Vitest).
 
 ---
 
@@ -92,7 +86,8 @@ An analysis of [`voice-studio-unified.html`](voice-studio-unified.html) (2,904 l
 
 ```text
 .
-├── voice-studio-unified.html   # Standalone bilingual (EN/বাংলা) TTS + STT studio
+├── index.html                  # Production Release: Academic Bilingual Voice Studio
+├── voice-studio-unified.html   # Earlier standalone prototype baseline
 ├── .gitignore
 └── README.md
 ```
