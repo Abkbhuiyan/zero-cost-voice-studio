@@ -51,23 +51,24 @@ jobs:
           name: site-dist
           path: dist/
 
-      - name: Deploy to Netlify via CLI (when secrets are set)
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN != '' && secrets.NETLIFY_SITE_ID != '' }}
+      - name: Deploy or verify Netlify integration
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-        run: npx --yes netlify-cli@17 deploy --prod --dir=dist --message="Deploy ${{ github.sha }}"
-
-      - name: Trigger Netlify Build Hook (when hook secret is set)
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN == '' && secrets.NETLIFY_BUILD_HOOK != '' }}
-        env:
           NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
-        run: curl -fsSL -X POST -d '{}' "$NETLIFY_BUILD_HOOK"
-
-      - name: Confirm Netlify Git integration deploy
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN == '' && secrets.NETLIFY_BUILD_HOOK == '' }}
         run: |
-          echo "### CI Passed — Netlify Auto-Deploy Active" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Commit: \`${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Netlify runs \`npm run ci\` and publishes \`dist/\` via \`netlify.toml\`." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Optional: add \`NETLIFY_AUTH_TOKEN\` + \`NETLIFY_SITE_ID\` (or \`NETLIFY_BUILD_HOOK\`) in Repository Secrets to trigger deploys directly from GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$NETLIFY_AUTH_TOKEN" ] && [ -n "$NETLIFY_SITE_ID" ]; then
+            echo "Deploying dist/ to Netlify via Netlify CLI..."
+            npx --yes netlify-cli@17 deploy --prod --dir=dist --message="Deploy ${{ github.sha }}"
+          elif [ -n "$NETLIFY_BUILD_HOOK" ]; then
+            echo "Triggering Netlify Build Hook..."
+            curl -fsSL -X POST -d '{}' "$NETLIFY_BUILD_HOOK"
+          else
+            echo "CI passed. Netlify native Git integration will build and publish dist/ using netlify.toml."
+            {
+              echo "### CI Passed — Netlify Auto-Deploy Active"
+              echo "- Commit: \`${{ github.sha }}\`"
+              echo "- Netlify runs \`npm run ci\` and publishes \`dist/\` via \`netlify.toml\`."
+              echo "- Optional: add \`NETLIFY_AUTH_TOKEN\` + \`NETLIFY_SITE_ID\` (or \`NETLIFY_BUILD_HOOK\`) in Repository Secrets to trigger deploys directly from GitHub Actions."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
