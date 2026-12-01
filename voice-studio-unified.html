@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0066ff" />
+  <title>English & বাংলা Unified Persona Voice Studio (WASM + Edge + OS Deep Links)</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #526071;
+      --border: #d1d5db;
+      --primary: #0066ff;
+      --primary-hover: #0052cc;
+      --primary-soft: #eef4ff;
+      --danger: #e53935;
+      --danger-hover: #c62828;
+      --secondary: #e5e7eb;
+      --secondary-hover: #d8dce3;
+      --success-bg: #e8f5e9;
+      --success-border: #2e7d32;
+      --success-text: #1b5e20;
+      --warn-bg: #fff8e1;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
+      --error-bg: #ffebee;
+      --error-border: #c62828;
+      --error-text: #b71c1c;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(1.22rem, 2.4vw, 1.6rem);
+      margin: 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      border-left: 4px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      display: none;
+    }
+
+    .alert.show { display: block; }
+    .alert.danger {
+      background: var(--error-bg);
+      border-left-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* 16px prevents iOS/iPadOS Safari auto-zoom on focus */
+    textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      margin: 0 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea:focus, select:focus {
+      outline: 2px solid rgba(0, 102, 255, 0.25);
+      border-color: var(--primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 112px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 30px;
+      margin: 0 0 6px;
+      accent-color: var(--primary);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-grid .full {
+      grid-column: 1 / -1;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 9px 13px;
+      font-size: 0.92rem;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background-color 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: var(--secondary); color: var(--text); }
+
+    @media (hover: hover) {
+      .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+      .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+      .btn-secondary:hover:not(:disabled) { background: var(--secondary-hover); }
+    }
+
+    .btn-listening {
+      animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(229, 57, 53, 0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(229, 57, 53, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(229, 57, 53, 0); }
+    }
+
+    /* Persona Cards Grid */
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .persona-btn {
+      background: #f8fafc;
+      border: 1.5px solid #dbe2ea;
+      border-radius: 11px;
+      padding: 9px 10px;
+      min-height: 58px;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      text-align: left;
+      gap: 2px;
+      color: var(--text);
+    }
+
+    .persona-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(0, 102, 255, 0.15);
+    }
+
+    .persona-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .persona-sub {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+
+    .gender-pill {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .gender-pill.f { background: #fce7f3; color: #9d174d; }
+    .gender-pill.m { background: #dbeafe; color: #1e40af; }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      margin: 2px 0 11px;
+      cursor: pointer;
+      min-height: 32px;
+    }
+
+    .toggle-label input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .status {
+      font-size: 0.87rem;
+      color: var(--muted);
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: #f0f4f8;
+      border-left: 4px solid #cbd5e1;
+      border-radius: 8px;
+      word-break: break-word;
+    }
+
+    .status.active {
+      background: var(--success-bg);
+      border-left-color: var(--success-border);
+      color: var(--success-text);
+    }
+
+    .status.warn {
+      background: var(--warn-bg);
+      border-left-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .status.error {
+      background: var(--error-bg);
+      border-left-color: var(--error-border);
+      color: var(--error-text);
+    }
+
+    .meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 6px 0 8px;
+      font-size: 0.85rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      background: #dce8ff;
+      color: #0047b3;
+      font-weight: 600;
+    }
+
+    .badge.subtle {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .hint {
+      font-size: 0.83rem;
+      color: var(--warn-text);
+      background: var(--warn-bg);
+      border-left: 3px solid var(--warn-border);
+      padding: 8px 10px;
+      border-radius: 6px;
+      margin: -4px 0 12px;
+      display: none;
+    }
+
+    .hint.show { display: block; }
+
+    .kbd-hints {
+      display: none;
+      margin-top: 10px;
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+
+    kbd {
+      background: #eef1f5;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.96rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details summary::-webkit-details-marker { display: none; }
+
+    .sub-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+
+    .sub-box-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    @media (min-width: 600px) {
+      .row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .container {
+        padding: 20px 20px 32px;
+      }
+    }
+
+    @media (min-width: 900px) {
+      .workspace {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .card {
+        padding: 20px;
+      }
+      textarea {
+        min-height: 135px;
+      }
+      button {
+        min-height: 42px;
+      }
+    }
+
+    @media (hover: hover) and (min-width: 900px) {
+      .kbd-hints {
+        display: block;
+      }
+    }
+
+    /* Unified 3-Approach Voice Hub */
+    .voice-hub {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 15px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 14px rgba(0, 102, 255, 0.07);
+    }
+    .voice-hub.ready-state {
+      background: linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%);
+      border-color: #86efac;
+    }
+    .hub-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hub-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #1e3a8a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .voice-hub.ready-state .hub-title {
+      color: #14532d;
+    }
+    .hub-summary {
+      font-size: 0.88rem;
+      color: #334155;
+      margin-top: 6px;
+    }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (min-width: 860px) {
+      .hub-grid {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+    }
+    .hub-option {
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hub-option.highlight {
+      border: 1.5px solid #38bdf8;
+      background: #f0f9ff;
+    }
+    .hub-opt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #0f172a;
+    }
+    .hub-opt-body {
+      font-size: 0.83rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+    .hub-steps-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      color: #334155;
+    }
+    .progress-wrap {
+      width: 100%;
+      background: #dbeafe;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      margin: 4px 0 2px;
+      display: none;
+    }
+    .progress-wrap.show { display: block; }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0066ff, #16a34a);
+      transition: width 0.15s ease;
+    }
+    .progress-label {
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: #1e3a8a;
+      display: none;
+    }
+    .progress-label.show { display: block; }
+    .cached-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .cached-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .cached-pill button {
+      min-height: 18px;
+      padding: 0 5px;
+      font-size: 0.7rem;
+      border-radius: 999px;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>English & বাংলা Persona Voice Studio</h1>
+      <div class="header-badges">
+        <span id="osBadge" class="badge">Detecting OS...</span>
+        <span id="formBadge" class="badge subtle">...</span>
+        <span id="protocolBadge" class="badge subtle">...</span>
+      </div>
+    </header>
+
+    <div id="envAlert" class="alert"></div>
+
+    <!-- UNIFIED 3-APPROACH VOICE ENGINE & SETUP HUB -->
+    <div id="smartVoiceHub" class="voice-hub">
+      <div class="hub-topbar">
+        <div class="hub-title">
+          <span id="hubTitleText">🔊 Checking Available Bangla & English Voice Engines...</span>
+          <span id="activeEngineBadge" class="badge">Detecting...</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="toggleHubBodyBtn" class="btn-secondary" style="min-height:34px; padding:5px 11px; font-size:0.82rem;">⚙️ Voice Engines & Offline Pack</button>
+        </div>
+      </div>
+      <div id="hubSummaryText" class="hub-summary"></div>
+
+      <div id="hubExpandableBody" style="display:none;">
+        <div class="hub-grid">
+          <!-- OPTION A (APPROACH 2): BROWSER-CACHED WEBASSEMBLY NEURAL TTS -->
+          <div class="hub-option" id="hubOptWasm">
+            <div>
+              <div class="hub-opt-head">
+                <span>1. Offline Browser Neural Voice (WASM)</span>
+                <span id="wasmEngineBadge" class="badge">Loading...</span>
+              </div>
+              <div class="hub-opt-body" style="margin-top:6px;">
+                Download an open-source <b>Piper VITS</b> neural model directly into your browser's private storage (OPFS). Runs <b>100% offline</b> with identical quality on every OS—no device settings needed.
+              </div>
+              <div style="margin-top:8px;">
+                <label for="wasmBnModelSelect" style="font-size:0.8rem;">Bangla Neural Model:</label>
+                <select id="wasmBnModelSelect" style="margin-bottom:6px; padding:7px 10px; font-size:14px;">
+                  <option value="bn_BD-google-medium">🇧🇩 Bengali (Bangladesh) — bn_BD-google-medium (~60 MB)</option>
+                </select>
+                <label for="wasmEnModelSelect" style="font-size:0.8rem;">English Neural Model (Optional):</label>
+                <select id="wasmEnModelSelect" style="margin-bottom:6px; padding:7px 10px; font-size:14px;">
+                  <option value="en_US-hfc_female-medium">🇺🇸 English Female — en_US-hfc_female-medium (~60 MB)</option>
+                  <option value="en_US-hfc_male-medium">🇺🇸 English Male — en_US-hfc_male-medium (~60 MB)</option>
+                </select>
+              </div>
+              <div id="wasmProgressWrap" class="progress-wrap"><div id="wasmProgressFill" class="progress-fill"></div></div>
+              <div id="wasmProgressLabel" class="progress-label">Preparing download...</div>
+              <div id="cachedModelsList" class="cached-pills"></div>
+            </div>
+            <div>
+              <div class="btn-grid" style="margin-bottom:6px;">
+                <button id="downloadBnWasmBtn" class="btn-primary" style="min-height:38px; font-size:0.84rem;">⬇️ Download Bangla (~60MB)</button>
+                <button id="downloadEnWasmBtn" class="btn-secondary" style="min-height:38px; font-size:0.84rem;">⬇️ Download English</button>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <label class="toggle-label" style="margin:0; font-size:0.8rem;">
+                  <input type="checkbox" id="preferWasmToggle" checked style="width:16px; height:16px;" />
+                  <span>Prefer cached WASM voice</span>
+                </label>
+                <button id="flushWasmBtn" class="btn-secondary" style="min-height:28px; font-size:0.75rem; padding:2px 8px;">🗑 Clear Cache</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- OPTION B (APPROACH 3): ZERO-DOWNLOAD MICROSOFT EDGE ON DESKTOP -->
+          <div class="hub-option" id="hubOptEdge">
+            <div>
+              <div class="hub-opt-head">
+                <span>2. Zero-Download Edge Neural Voices</span>
+                <span id="edgeOptBadge" class="badge subtle">Desktop Option</span>
+              </div>
+              <div id="edgeOptBody" class="hub-opt-body" style="margin-top:6px;">
+                On Windows, macOS, or Linux laptops, opening this page in <b>Microsoft Edge</b> unlocks free, natural Male & Female neural Bangla voices (<i>Pradeep</i> & <i>Nabanita</i>) instantly—with zero downloads.
+              </div>
+            </div>
+            <div id="edgeOptActions" class="btn-grid" style="margin-bottom:0;">
+              <button id="launchEdgeBtn" class="btn-primary" style="min-height:38px; font-size:0.84rem;">🚀 Open in Edge</button>
+              <button id="copyUrlForEdgeBtn" class="btn-secondary" style="min-height:38px; font-size:0.84rem;">📋 Copy Page Link</button>
+            </div>
+          </div>
+
+          <!-- OPTION C (APPROACH 1): NATIVE OS VOICE PACK + DEEP LINKS -->
+          <div class="hub-option" id="hubOptOs">
+            <div>
+              <div class="hub-opt-head">
+                <span>3. System-Wide OS Voice Pack</span>
+                <span id="osWatchBadge" class="badge subtle">Auto-scans on return</span>
+              </div>
+              <div class="hub-opt-body" style="margin-top:6px;">
+                Install your device's free built-in Bengali TTS pack so all apps can use it offline. When you switch back to this tab, new voices load automatically.
+              </div>
+              <div id="osConsentSteps" class="hub-steps-box" style="margin-top:8px;"></div>
+            </div>
+            <div class="btn-grid" style="margin-bottom:0;">
+              <button id="openOsSettingsBtn" class="btn-primary" style="min-height:38px; font-size:0.84rem;">⚙️ Open Device Settings</button>
+              <button id="recheckVoicesNowBtn" class="btn-secondary" style="min-height:38px; font-size:0.84rem;">🔄 Scan Device Voices</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single persistent Audio element for iOS/Safari gesture-safe WASM playback -->
+    <audio id="wasmAudioPlayer" preload="auto" playsinline style="display:none;"></audio>
+
+    <div class="workspace">
+      <!-- 1. PERSONA TEXT-TO-SPEECH STUDIO -->
+      <section class="card">
+        <h2>
+          <span>1. Persona Text-to-Speech</span>
+          <span id="activePersonaBadge" class="badge">Mentor (F)</span>
+        </h2>
+
+        <label>Select Character Persona (Shapes Pitch, Speed, Volume & Pauses):</label>
+        <div id="personaGrid" class="persona-grid"></div>
+
+        <div class="row">
+          <div>
+            <label for="ttsVoiceMode">Language Handling:</label>
+            <select id="ttsVoiceMode">
+              <option value="smart-single">✨ Single Voice (Best for Mixed EN + বাংলা)</option>
+              <option value="force-bn">🇧🇩 Always Bangla Base Voice</option>
+              <option value="force-en">🇺🇸 Always English Base Voice</option>
+              <option value="split">🔀 Auto-Switch EN & বাংলা Segments</option>
+            </select>
+          </div>
+          <div>
+            <label for="personaGenderOverride">Persona Base Gender:</label>
+            <select id="personaGenderOverride">
+              <option value="preset">Use Persona's Default Gender</option>
+              <option value="female">Force Female Base Voice</option>
+              <option value="male">Force Male Base Voice</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="align-items: center; margin-bottom: 4px;">
+          <div>
+            <label class="toggle-label" style="margin-bottom: 8px;">
+              <input type="checkbox" id="mathNormToggle" checked />
+              <span>Speak Math & Science Symbols</span>
+            </label>
+          </div>
+          <div>
+            <label for="unitStyleSelect">Scientific Unit Style:</label>
+            <select id="unitStyleSelect">
+              <option value="smart">📖 Textbook Smart (m/s → per sec, ms⁻² → inverse 2)</option>
+              <option value="expanded">🗣️ Always Expanded (ms⁻² → meters per sec squared)</option>
+              <option value="symbolic">🔤 Always Inverse (m/s² → m s inverse 2)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="toggle-label">
+          <input type="checkbox" id="dialogueModeToggle" checked />
+          <span>Multi-Persona Dialogue Tags (e.g. <code>[Teacher]: ... [Student]: ...</code>)</span>
+        </label>
+
+        <label for="ttsInput">Text or Multi-Persona Script:</label>
+        <textarea id="ttsInput" rows="5">Hello! আমি আপনার ডিভাইসের বিল্ট-ইন ভয়েস ইঞ্জিন ব্যবহার করে কথা বলছি। How does this persona sound?</textarea>
+
+        <div class="btn-grid">
+          <button id="speakBtn" class="btn-primary">🔊 Speak</button>
+          <button id="stopSpeakBtn" class="btn-secondary">⏹ Stop</button>
+          <button id="sampleDialogueBtn" class="btn-secondary">🎭 2-Voice Dialogue</button>
+          <button id="sampleMathBtn" class="btn-secondary">🧪 Math & Science</button>
+        </div>
+
+        <div id="ttsStatus" class="status">Initializing TTS...</div>
+        <div class="kbd-hints">
+          Shortcut: <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd> inside box to speak • <kbd>Esc</kbd> stop
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: STT + VOICE CALIBRATION + DIAGNOSTICS -->
+      <div style="display: grid; gap: 16px;">
+        <!-- 2. SPEECH-TO-TEXT -->
+        <section class="card">
+          <h2>
+            <span>2. Speech-to-Text (Mic)</span>
+            <span id="wakeLockBadge" style="font-size:0.75rem; font-weight:500; color:#526071;"></span>
+          </h2>
+
+          <div class="row">
+            <div>
+              <label for="sttLangMode">Listening Language:</label>
+              <select id="sttLangMode">
+                <option value="auto">✨ Mixed (বাংলা + English — bn-BD)</option>
+                <option value="en-US">English Only (en-US)</option>
+                <option value="bn-BD">বাংলা (বাংলাদেশ — bn-BD)</option>
+                <option value="bn-IN">বাংলা (ভারত — bn-IN)</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <label class="toggle-label" style="margin-bottom:12px;">
+                <input type="checkbox" id="continuousToggle" checked />
+                <span>Continuous Auto-Restart</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="btn-grid">
+            <button id="startListenBtn" class="btn-primary">🎤 Start Listening</button>
+            <button id="stopListenBtn" class="btn-danger" disabled>⏹ Stop</button>
+            <button id="copyBtn" class="btn-secondary">📋 Copy Text</button>
+            <button id="clearBtn" class="btn-secondary">🗑 Clear</button>
+            <button id="echoBtn" class="btn-secondary full">🔁 Speak Recognized Text with Active Persona</button>
+          </div>
+
+          <div class="meta-bar">
+            <span>Detected: <span id="detectedBadge" class="badge">Waiting...</span></span>
+            <span id="charCount" style="color:#526071;">0 chars</span>
+          </div>
+
+          <textarea id="sttOutput" rows="4" placeholder="Tap 'Start Listening' and speak in English, Bangla, or mixed..."></textarea>
+          <div id="sttStatus" class="status">Initializing STT...</div>
+          <div class="kbd-hints">
+            Shortcut: <kbd>Alt</kbd> + <kbd>M</kbd> toggle mic
+          </div>
+        </section>
+
+        <!-- 3. BASE VOICES & PROSODY TUNER -->
+        <section class="card">
+          <h2>3. Base Voices & Prosody Fine-Tuning</h2>
+
+          <div class="sub-box">
+            <div class="sub-box-title">Base Male & Female Voice Mapping (Auto-Detected)</div>
+            <div class="row">
+              <div>
+                <label for="bnFemaleSelect">Bangla Female Base:</label>
+                <select id="bnFemaleSelect"><option value="">Auto / System Default</option></select>
+              </div>
+              <div>
+                <label for="bnMaleSelect">Bangla Male Base:</label>
+                <select id="bnMaleSelect"><option value="">Auto / System Default</option></select>
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="enFemaleSelect">English Female Base:</label>
+                <select id="enFemaleSelect"><option value="">Auto / System Default</option></select>
+              </div>
+              <div>
+                <label for="enMaleSelect">English Male Base:</label>
+                <select id="enMaleSelect"><option value="">Auto / System Default</option></select>
+              </div>
+            </div>
+          </div>
+
+          <div id="bnVoiceHint" class="hint"></div>
+
+          <div class="sub-box" style="margin-bottom: 10px;">
+            <div class="sub-box-title">Active Persona Prosody Sliders (Live Customizer)</div>
+            <div class="row">
+              <div>
+                <label for="pitchRange">Pitch: <span id="pitchVal">1.00</span></label>
+                <input type="range" id="pitchRange" min="0.55" max="1.65" step="0.02" value="1.00" />
+              </div>
+              <div>
+                <label for="rateRange">Speed: <span id="rateVal">1.00</span>x</label>
+                <input type="range" id="rateRange" min="0.65" max="1.60" step="0.02" value="1.00" />
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="volumeRange">Volume / Softness: <span id="volumeVal">100</span>%</label>
+                <input type="range" id="volumeRange" min="0.40" max="1.00" step="0.05" value="1.00" />
+              </div>
+              <div>
+                <label for="pauseRange">Clause Pause: <span id="pauseVal">220</span> ms</label>
+                <input type="range" id="pauseRange" min="0" max="700" step="20" value="220" />
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-grid" style="margin-bottom: 0;">
+            <button id="reloadVoicesBtn" class="btn-secondary">🔄 Reload Device Voices</button>
+            <button id="resetPrefsBtn" class="btn-secondary">↩ Reset All Settings</button>
+          </div>
+        </section>
+
+        <!-- 4. CROSS-OS DIAGNOSTICS -->
+        <section class="card">
+          <details id="diagDetails">
+            <summary>
+              <span>4. Cross-OS & Browser Diagnostics</span>
+              <span style="font-size:0.8rem; color:#526071;">Tap to expand</span>
+            </summary>
+            <div id="diagInfo" class="status" style="margin-top: 12px;">Checking OS & browser...</div>
+            <div class="btn-grid" style="margin-top: 10px; margin-bottom: 0;">
+              <button id="testMicBtn" class="btn-secondary full">🎙 Test Microphone Permission</button>
+            </div>
+          </details>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function (msg, url, line) {
+      const diag = document.getElementById("diagInfo");
+      if (diag) {
+        diag.className = "status error";
+        diag.textContent = `JS Error (Line ${line}): ${msg}`;
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      // ==========================================
+      // 1. MULTI-OS & FORM-FACTOR DETECTION
+      // ==========================================
+      const ua = navigator.userAgent || "";
+      const platform = navigator.platform || "";
+
+      const isIPad = /iPad/.test(ua) || (platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isIPhone = /iPhone|iPod/.test(ua);
+      const isIOS = isIPad || isIPhone;
+      const isAndroid = /Android/i.test(ua);
+      const isWindows = /Win/i.test(ua) || /Win/i.test(platform);
+      const isMac = !isIOS && (/Mac/i.test(ua) || /Mac/i.test(platform));
+      const isChromeOS = /CrOS/i.test(ua);
+      const isLinux = !isAndroid && (/Linux|X11/i.test(ua) || /Linux/i.test(platform));
+
+      const isTablet = isIPad || (isAndroid && !/Mobile/i.test(ua));
+      const isMobile = isIPhone || (isAndroid && /Mobile/i.test(ua));
+      const isMobileOrTablet = isMobile || isTablet;
+
+      const isEdge = /Edg\//i.test(ua);
+      const isFirefox = /Firefox/i.test(ua);
+      const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/i.test(ua);
+      const isInAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|wv\)/i.test(ua);
+      const isStandalonePWA = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      const isSecure = window.isSecureContext;
+
+      const osName = isIPad
+        ? "iPadOS"
+        : isIPhone
+          ? "iOS"
+          : isAndroid
+            ? "Android"
+            : isWindows
+              ? "Windows"
+              : isMac
+                ? "macOS"
+                : isChromeOS
+                  ? "ChromeOS"
+                  : isLinux
+                    ? "Linux"
+                    : "Unknown OS";
+
+      const formFactor = isTablet ? "Tablet" : isMobile ? "Mobile" : "Laptop / Desktop";
+      const browserName = isEdge ? "Edge" : isFirefox ? "Firefox" : isSafari ? "Safari" : "Chrome / Chromium";
+
+      const synth = window.speechSynthesis || null;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      const osBadge = document.getElementById("osBadge");
+      const formBadge = document.getElementById("formBadge");
+      const protocolBadge = document.getElementById("protocolBadge");
+      const envAlert = document.getElementById("envAlert");
+      const diagInfo = document.getElementById("diagInfo");
+      const testMicBtn = document.getElementById("testMicBtn");
+
+      osBadge.textContent = `${osName} (${browserName})`;
+      formBadge.textContent = formFactor;
+      protocolBadge.textContent = isSecure ? "HTTPS / Localhost" : window.location.protocol;
+
+      const warnings = [];
+      if (!isSecure) {
+        if (isMobileOrTablet) {
+          warnings.push("<b>Microphone blocked on mobile/tablet:</b> Host this file on <b>HTTPS</b> (e.g. GitHub Pages or Netlify Drop) to enable the mic.");
+        } else {
+          warnings.push(`<b>Local file mode (${window.location.protocol}):</b> Persona TTS works offline, but serve via <b>localhost</b> or <b>HTTPS</b> for seamless mic permissions.`);
+        }
+      }
+      if (isInAppBrowser) {
+        warnings.push("<b>In-App Browser detected:</b> Voice engines often fail inside WhatsApp/Messenger/Facebook. Open directly in <b>Chrome</b> or <b>Safari</b>.");
+      }
+      if (isFirefox && isAndroid) {
+        warnings.push("<b>Firefox for Android:</b> Speech Recognition is unsupported here. Open in <b>Chrome</b> or <b>Edge</b>.");
+      }
+      if (isFirefox && !isAndroid) {
+        warnings.push("<b>Firefox Desktop:</b> Persona TTS works with full pitch & speed control, but built-in Speech Recognition is disabled by default in Firefox.");
+      }
+      if (isIOS && isStandalonePWA) {
+        warnings.push("<b>iOS Home Screen Web App:</b> Safari restricts Speech Recognition in standalone mode. Open directly in Safari.");
+      }
+
+      if (warnings.length > 0) {
+        envAlert.innerHTML = warnings.join("<br><br>");
+        envAlert.className = `alert show ${!isSecure && isMobileOrTablet ? "danger" : ""}`;
+      }
+
+      diagInfo.innerHTML =
+        `OS & Browser: <b>${osName} • ${browserName} (${formFactor})</b><br>` +
+        `Screen: <b>${window.innerWidth}×${window.innerHeight}</b> • Secure Context: <b>${isSecure ? "Yes" : "No"}</b><br>` +
+        `TTS Engine: <b>${synth ? "Available" : "Unavailable"}</b> • STT Engine: <b>${SpeechRecognition ? "Available" : "Unavailable"}</b>`;
+
+      function setStatus(el, text, type = "") {
+        el.textContent = text;
+        el.className = type ? `status ${type}` : "status";
+      }
+
+      testMicBtn.addEventListener("click", async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus(diagInfo, "getUserMedia unavailable. Open over HTTPS or localhost in Chrome, Edge, or Safari.", "error");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach(t => t.stop());
+          setStatus(diagInfo, "✅ Microphone permission granted and audio input is working.", "active");
+        } catch (err) {
+          setStatus(diagInfo, `❌ Mic permission failed: ${err.name} — ${err.message}`, "error");
+        }
+      });
+
+      // ==========================================
+      // 2. PREFERENCES STORAGE
+      // ==========================================
+      const STORAGE_KEY = "persona_voice_studio_v5";
+      function loadPrefs() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        } catch (e) {
+          return {};
+        }
+      }
+      function savePrefs(patch) {
+        try {
+          const cur = loadPrefs();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cur, ...patch }));
+        } catch (e) {}
+      }
+      const prefs = loadPrefs();
+
+      // ==========================================
+      // 3. PERSONA DEFINITIONS (8 DISTINCT CHARACTERS)
+      // ==========================================
+      // Even with ONLY 1 female and 1 male OS voice, combining pitch + rate + volume + clause pauseMs creates distinct characters.
+      const PERSONAS = [
+        {
+          id: "warm-mentor",
+          name: "Warm Mentor",
+          tag: "F",
+          gender: "female",
+          desc: "Calm, clear & encouraging",
+          aliases: ["mentor", "teacher", "tutor", "female", "woman", "sara", "nadia", "শিক্ষক", "আপা"],
+          pitch: 1.04,
+          rate: 0.92,
+          volume: 0.96,
+          pauseMs: 320
+        },
+        {
+          id: "prof-advisor",
+          name: "Serious Professor",
+          tag: "M",
+          gender: "male",
+          desc: "Deep, steady & authoritative",
+          aliases: ["professor", "prof", "sir", "male", "man", "doctor", "স্যার", "অধ্যাপক"],
+          pitch: 0.80,
+          rate: 0.90,
+          volume: 1.00,
+          pauseMs: 340
+        },
+        {
+          id: "energetic-host",
+          name: "Energetic Host",
+          tag: "F",
+          gender: "female",
+          desc: "Bright, upbeat & lively",
+          aliases: ["host", "excited", "happy", "cheerful", "presenter", "উপস্থাপক"],
+          pitch: 1.18,
+          rate: 1.14,
+          volume: 1.00,
+          pauseMs: 120
+        },
+        {
+          id: "news-anchor",
+          name: "News Anchor",
+          tag: "M",
+          gender: "male",
+          desc: "Crisp, formal & fast-paced",
+          aliases: ["anchor", "news", "formal", "reporter", "সংবাদ"],
+          pitch: 0.92,
+          rate: 1.08,
+          volume: 1.00,
+          pauseMs: 160
+        },
+        {
+          id: "soft-storyteller",
+          name: "Soft Storyteller",
+          tag: "F",
+          gender: "female",
+          desc: "Gentle, poetic & reflective",
+          aliases: ["story", "storyteller", "calm", "soft", "gentle", "poet", "গল্পকার"],
+          pitch: 0.96,
+          rate: 0.82,
+          volume: 0.80,
+          pauseMs: 460
+        },
+        {
+          id: "wise-elder",
+          name: "Wise Elder",
+          tag: "M",
+          gender: "male",
+          desc: "Very deep, slow & thoughtful",
+          aliases: ["elder", "grandpa", "old", "wise", "narrator", "দাদু", "বয়স্ক"],
+          pitch: 0.68,
+          rate: 0.78,
+          volume: 0.92,
+          pauseMs: 500
+        },
+        {
+          id: "curious-kid",
+          name: "Curious Student",
+          tag: "F",
+          gender: "female",
+          desc: "High-pitched, quick & inquisitive",
+          aliases: ["kid", "child", "student", "girl", "young", "ছাত্রী", "শিক্ষার্থী"],
+          pitch: 1.38,
+          rate: 1.15,
+          volume: 1.00,
+          pauseMs: 150
+        },
+        {
+          id: "friendly-buddy",
+          name: "Friendly Buddy",
+          tag: "M",
+          gender: "male",
+          desc: "Casual, warm & conversational",
+          aliases: ["buddy", "friend", "boy", "rafi", "casual", "বন্ধু", "ছাত্র"],
+          pitch: 1.06,
+          rate: 1.05,
+          volume: 0.98,
+          pauseMs: 180
+        }
+      ];
+
+      let activePersonaId = prefs.activePersonaId || "warm-mentor";
+      if (!PERSONAS.some(p => p.id === activePersonaId)) activePersonaId = "warm-mentor";
+
+      const personaGrid = document.getElementById("personaGrid");
+      const activePersonaBadge = document.getElementById("activePersonaBadge");
+      const personaGenderOverride = document.getElementById("personaGenderOverride");
+      const pitchRange = document.getElementById("pitchRange");
+      const rateRange = document.getElementById("rateRange");
+      const volumeRange = document.getElementById("volumeRange");
+      const pauseRange = document.getElementById("pauseRange");
+      const pitchVal = document.getElementById("pitchVal");
+      const rateVal = document.getElementById("rateVal");
+      const volumeVal = document.getElementById("volumeVal");
+      const pauseVal = document.getElementById("pauseVal");
+
+      if (prefs.genderOverride) {
+        personaGenderOverride.value = prefs.genderOverride;
+      }
+
+      function getPersonaById(id) {
+        return PERSONAS.find(p => p.id === id) || PERSONAS[0];
+      }
+
+      function syncSlidersToPersona(persona, useSavedCustom = false) {
+        const custom = (useSavedCustom && prefs.customProsody && prefs.customProsody[persona.id]) || null;
+        const p = custom ? custom.pitch : persona.pitch;
+        const r = custom ? custom.rate : persona.rate;
+        const v = custom ? custom.volume : persona.volume;
+        const pm = custom ? custom.pauseMs : persona.pauseMs;
+
+        pitchRange.value = p;
+        rateRange.value = r;
+        volumeRange.value = v;
+        pauseRange.value = pm;
+
+        pitchVal.textContent = Number(p).toFixed(2);
+        rateVal.textContent = Number(r).toFixed(2);
+        volumeVal.textContent = Math.round(Number(v) * 100);
+        pauseVal.textContent = pm;
+
+        const gOverride = personaGenderOverride.value;
+        const effectiveGender = gOverride === "preset" ? persona.tag : (gOverride === "female" ? "F" : "M");
+        activePersonaBadge.textContent = `${persona.name} (${effectiveGender})`;
+      }
+
+      function saveCurrentCustomProsody() {
+        const current = loadPrefs();
+        const customProsody = current.customProsody || {};
+        customProsody[activePersonaId] = {
+          pitch: parseFloat(pitchRange.value),
+          rate: parseFloat(rateRange.value),
+          volume: parseFloat(volumeRange.value),
+          pauseMs: parseInt(pauseRange.value, 10)
+        };
+        savePrefs({ customProsody });
+      }
+
+      function renderPersonaGrid() {
+        personaGrid.innerHTML = "";
+        PERSONAS.forEach(p => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `persona-btn${p.id === activePersonaId ? " active" : ""}`;
+          btn.innerHTML = `
+            <span class="persona-title">
+              <span>${p.name}</span>
+              <span class="gender-pill ${p.tag.toLowerCase()}">${p.tag === "F" ? "Female" : "Male"}</span>
+            </span>
+            <span class="persona-sub">${p.desc}</span>
+          `;
+          btn.addEventListener("click", () => {
+            activePersonaId = p.id;
+            savePrefs({ activePersonaId });
+            renderPersonaGrid();
+            syncSlidersToPersona(p, true);
+          });
+          personaGrid.appendChild(btn);
+        });
+      }
+
+      renderPersonaGrid();
+      syncSlidersToPersona(getPersonaById(activePersonaId), true);
+
+      pitchRange.addEventListener("input", () => {
+        pitchVal.textContent = parseFloat(pitchRange.value).toFixed(2);
+        saveCurrentCustomProsody();
+      });
+      rateRange.addEventListener("input", () => {
+        rateVal.textContent = parseFloat(rateRange.value).toFixed(2);
+        saveCurrentCustomProsody();
+      });
+      volumeRange.addEventListener("input", () => {
+        volumeVal.textContent = Math.round(parseFloat(volumeRange.value) * 100);
+        saveCurrentCustomProsody();
+      });
+      pauseRange.addEventListener("input", () => {
+        pauseVal.textContent = pauseRange.value;
+        saveCurrentCustomProsody();
+      });
+      personaGenderOverride.addEventListener("change", () => {
+        savePrefs({ genderOverride: personaGenderOverride.value });
+        syncSlidersToPersona(getPersonaById(activePersonaId), true);
+      });
+
+      // ==========================================
+      // 4. CROSS-OS GENDER-AWARE VOICE LOADER
+      // ==========================================
+      const bnFemaleSelect = document.getElementById("bnFemaleSelect");
+      const bnMaleSelect = document.getElementById("bnMaleSelect");
+      const enFemaleSelect = document.getElementById("enFemaleSelect");
+      const enMaleSelect = document.getElementById("enMaleSelect");
+      const bnVoiceHint = document.getElementById("bnVoiceHint");
+      const reloadVoicesBtn = document.getElementById("reloadVoicesBtn");
+      const resetPrefsBtn = document.getElementById("resetPrefsBtn");
+      const ttsStatus = document.getElementById("ttsStatus");
+
+      let allVoices = [];
+      let iosAudioUnlocked = false;
+
+      // Heuristic gender detector across Windows, macOS, Linux (eSpeak), Android (Google/Samsung), and iOS/iPadOS
+      const MALE_HINTS = /\b(male|man|boy|david|mark|george|james|daniel|alex|fred|guy|christopher|andrew|brian|rishi|pradeep|bashkar|hemant|prabhat|madhur|ravi|arjun|neil|oliver|thomas|lee|aaron|nicky)\b/i;
+      const FEMALE_HINTS = /\b(female|woman|girl|zira|hazel|susan|samantha|victoria|karen|moira|tessa|veena|lekha|nabanita|tanishaa|kalpana|swara|neerja|heera|priya|aria|jenny|emma|ava|sonia|natasha|libby|google us english)\b/i;
+
+      function inferVoiceGender(voice) {
+        const name = (voice.name || "").toLowerCase();
+        if (FEMALE_HINTS.test(name)) return "female";
+        if (MALE_HINTS.test(name)) return "male";
+        // Android Google TTS variants often label voices like "bn-bd-x-ban-local" vs "bn-bd-x-sfg-local"
+        if (name.includes("sfg") || name.includes("bnf") || name.includes("-f")) return "female";
+        if (name.includes("ban") || name.includes("bnm") || name.includes("-m")) return "male";
+        return "unknown";
+      }
+
+      function normalizeLangTag(lang) {
+        // Android & Samsung browsers sometimes return "bn_BD" or "en_US" with underscores
+        return (lang || "").replace(/_/g, "-").toLowerCase();
+      }
+
+      function getOSBanglaTip() {
+        if (isAndroid) {
+          return "No Bangla voice detected yet. On <b>Android</b>: Settings → Accessibility → Text-to-speech → Google TTS → Install voice data → <b>Bengali (Bangladesh)</b>.";
+        }
+        if (isIOS) {
+          return "No Bangla voice detected yet. On <b>iPhone / iPad</b>: Settings → Accessibility → Spoken Content → Voices → <b>Bengali</b>.";
+        }
+        if (isLinux) {
+          return "No Bangla voice detected on <b>Linux</b>. Install <code>speech-dispatcher</code> and <code>espeak-ng</code> (e.g. <code>sudo apt install speech-dispatcher espeak-ng</code>), then restart the browser.";
+        }
+        if (isMac) {
+          return "No Bangla voice detected on <b>macOS</b>. Go to System Settings → Accessibility → Spoken Content → System Voice → Manage Voices and download <b>Bengali</b>.";
+        }
+        return "No Bangla voice detected in this browser. On <b>Windows</b>, open this file in <b>Microsoft Edge</b> for built-in Male & Female neural Bangla voices (<i>Pradeep</i> & <i>Nabanita</i>), or install Bengali TTS in Windows Settings.";
+      }
+
+      [
+        [bnFemaleSelect, "bnFemaleUri"],
+        [bnMaleSelect, "bnMaleUri"],
+        [enFemaleSelect, "enFemaleUri"],
+        [enMaleSelect, "enMaleUri"]
+      ].forEach(([el, key]) => {
+        el.addEventListener("change", () => {
+          const uri = el.selectedOptions[0]?.dataset?.uri || "";
+          savePrefs({ [key]: uri });
+        });
+      });
+
+      function populateVoiceSelect(selectEl, voicesList, preferredGender, savedUri) {
+        selectEl.innerHTML = `<option value="">Auto (${preferredGender === "female" ? "Female / Default" : "Male / Default"})</option>`;
+
+        // Sort so matching gender appears first, followed by unknown, then opposite gender (as fallback)
+        const scored = voicesList.map(item => {
+          const g = inferVoiceGender(item.voice);
+          let score = 1;
+          if (g === preferredGender) score = 0;
+          else if (g === "unknown") score = 1;
+          else score = 2;
+          // Prefer bn-bd over bn-in slightly
+          const langNorm = normalizeLangTag(item.voice.lang);
+          if (langNorm === "bn-bd" || langNorm === "en-us") score -= 0.2;
+          return { ...item, gender: g, score };
+        }).sort((a, b) => a.score - b.score);
+
+        let matchedUri = false;
+        scored.forEach(({ voice, index, gender }) => {
+          const opt = document.createElement("option");
+          opt.value = index;
+          opt.dataset.uri = voice.voiceURI;
+          const gTag = gender === "female" ? "[F]" : gender === "male" ? "[M]" : "";
+          opt.textContent = `${gTag} ${voice.name} (${voice.lang})${voice.localService ? " • Local" : ""}`.trim();
+          if (savedUri && voice.voiceURI === savedUri) {
+            opt.selected = true;
+            matchedUri = true;
+          }
+          selectEl.appendChild(opt);
+        });
+
+        // Auto-select best matching gender if user hasn't picked one yet
+        if (!matchedUri && scored.length > 0) {
+          const bestMatch = scored.find(s => s.gender === preferredGender) || scored[0];
+          if (bestMatch) {
+            selectEl.value = String(bestMatch.index);
+          }
+        }
+      }
+
+      function loadVoices() {
+        if (!synth) {
+          setStatus(ttsStatus, "TTS unavailable in this browser.", "error");
+          return;
+        }
+
+        const curPrefs = loadPrefs();
+        const prevBnF = bnFemaleSelect.selectedOptions[0]?.dataset?.uri || curPrefs.bnFemaleUri || "";
+        const prevBnM = bnMaleSelect.selectedOptions[0]?.dataset?.uri || curPrefs.bnMaleUri || "";
+        const prevEnF = enFemaleSelect.selectedOptions[0]?.dataset?.uri || curPrefs.enFemaleUri || "";
+        const prevEnM = enMaleSelect.selectedOptions[0]?.dataset?.uri || curPrefs.enMaleUri || "";
+
+        try {
+          allVoices = synth.getVoices() || [];
+        } catch (e) {
+          allVoices = [];
+        }
+
+        const indexed = allVoices.map((voice, index) => ({ voice, index }));
+        const bnVoices = indexed.filter(x => normalizeLangTag(x.voice.lang).startsWith("bn"));
+        const enVoices = indexed.filter(x => normalizeLangTag(x.voice.lang).startsWith("en"));
+
+        populateVoiceSelect(bnFemaleSelect, bnVoices, "female", prevBnF);
+        populateVoiceSelect(bnMaleSelect, bnVoices, "male", prevBnM);
+        populateVoiceSelect(enFemaleSelect, enVoices, "female", prevEnF);
+        populateVoiceSelect(enMaleSelect, enVoices, "male", prevEnM);
+
+        evaluateUnifiedVoiceHub(allVoices, bnVoices);
+        if (allVoices.length > 0 && bnVoices.length === 0 && !hasCachedBanglaWasm()) {
+          bnVoiceHint.innerHTML = getOSBanglaTip();
+          bnVoiceHint.classList.add("show");
+        } else {
+          bnVoiceHint.classList.remove("show");
+        }
+
+        const msg = allVoices.length > 0
+          ? `TTS Ready (${allVoices.length} voices • ${bnVoices.length} Bangla, ${enVoices.length} English).`
+          : "TTS Ready (Tap Speak to initialize system voices).";
+        setStatus(ttsStatus, msg);
+      }
+
+      loadVoices();
+      if (synth && "onvoiceschanged" in synth) {
+        synth.onvoiceschanged = loadVoices;
+      }
+      setTimeout(loadVoices, 350);
+      setTimeout(loadVoices, 1200);
+      setTimeout(loadVoices, 2500);
+
+      reloadVoicesBtn.addEventListener("click", () => {
+        if (synth && isIOS && !iosAudioUnlocked) {
+          try {
+            const u = new SpeechSynthesisUtterance("");
+            u.volume = 0;
+            synth.speak(u);
+            iosAudioUnlocked = true;
+          } catch (e) {}
+        }
+        loadVoices();
+      });
+
+      resetPrefsBtn.addEventListener("click", () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        activePersonaId = "warm-mentor";
+        personaGenderOverride.value = "preset";
+        ttsVoiceMode.value = "smart-single";
+        mathNormToggle.checked = true;
+        unitStyleSelect.value = "smart";
+        dialogueModeToggle.checked = true;
+        sttLangMode.value = "auto";
+        continuousToggle.checked = !isIOS;
+        renderPersonaGrid();
+        syncSlidersToPersona(getPersonaById(activePersonaId), false);
+        loadVoices();
+      });
+
+      // ==========================================
+      // 5. MATH & SCIENCE NORMALIZER
+      // ==========================================
+      const banglaRegex = /[\u0980-\u09FF]/;
+
+      function detectPrimaryLanguage(text) {
+        const bnMatches = (text.match(/[\u0980-\u09FF]/g) || []).length;
+        const enMatches = (text.match(/[a-zA-Z]/g) || []).length;
+        if (bnMatches === 0 && enMatches === 0) return "Waiting...";
+        if (bnMatches > 0 && enMatches > 0) return "Mixed (বাংলা + English)";
+        return bnMatches >= enMatches ? "Bangla (বাংলা)" : "English";
+      }
+
+      const BN_LETTER_NAMES = {
+        a: "এ", b: "বি", c: "সি", d: "ডি", e: "ই", f: "এফ", g: "জি",
+        h: "এইচ", i: "আই", j: "জে", k: "কে", l: "এল", m: "এম", n: "এন",
+        o: "ও", p: "পি", q: "কিউ", r: "আর", s: "এস", t: "টি", u: "ইউ",
+        v: "ভি", w: "ডাব্লিউ", x: "এক্স", y: "ওয়াই", z: "জেড"
+      };
+
+      const MATH_NON_VAR_WORDS = new Set([
+        "sin", "cos", "tan", "cot", "sec", "csc", "asin", "acos", "atan",
+        "sinh", "cosh", "tanh", "log", "ln", "exp", "lim", "max", "min",
+        "mod", "det", "dim", "gcd", "lcm", "arg", "deg", "rad", "sqrt",
+        "kg", "gm", "mg", "km", "cm", "mm", "nm", "um", "ms", "ns", "us",
+        "hz", "khz", "mhz", "ghz", "kw", "mw", "kv",
+        "kj", "mj", "cal", "kcal", "mol", "atm", "pa", "kpa", "mpa",
+        "bar", "ev", "kev", "mev", "gev", "db", "lx", "lm", "wb", "bq", "gy", "sv"
+      ]);
+      const CASE_SENSITIVE_UNITS = new Set(["mV", "mA", "kW", "MW", "kV", "Hz", "kHz", "MHz", "GHz", "Pa", "kPa", "MPa", "eV", "keV", "MeV", "GeV", "dB", "Wb", "Bq", "Gy", "Sv"]);
+
+      function isReservedMathOrUnit(token) {
+        return MATH_NON_VAR_WORDS.has(token.toLowerCase()) || CASE_SENSITIVE_UNITS.has(token);
+      }
+
+      function spellAlgebraicToken(token, isBangla) {
+        if (isReservedMathOrUnit(token)) return token;
+        const letters = token.split("");
+        if (isBangla) {
+          return letters.map(ch => BN_LETTER_NAMES[ch.toLowerCase()] || ch).join(" ");
+        }
+        return letters.join(" ");
+      }
+
+      function normalizeScientificUnits(s, isBangla, unitStyle) {
+        // Lookahead boundary so Unicode superscripts like ², ³, ⁻¹, ⁻² match at end of token/sentence
+        const END = "(?=$|[\\s.,?!।;:)(\\]—\\-])";
+        const SEP = "(?:\\s*[·*×]?\\s*)";
+
+        const UNIT_PATTERNS = [
+          // Force base units: kg m/s², kg·m/s², kgms⁻², kg m s⁻², kg·m·s⁻²
+          [
+            new RegExp(`\\bkg${SEP}m\\s*\\/\\s*s(?:\\s*\\^?\\s*2|²)${END}`, "g"),
+            isBangla ? ["কেজি মিটার পার সেকেন্ড স্কয়ার", "কেজি এম এস ইনভার্স টু"] : ["kilogram meters per second squared", "k g m s inverse 2"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bkg${SEP}m${SEP}s(?:\\s*\\^?\\s*-2|⁻²)${END}`, "g"),
+            isBangla ? ["কেজি মিটার পার সেকেন্ড স্কয়ার", "কেজি এম এস ইনভার্স টু"] : ["kilogram meters per second squared", "k g m s inverse 2"],
+            "inverse"
+          ],
+          // Momentum base units: kg m/s, kg·m/s, kgms⁻¹, kg m s⁻¹, kg·m·s⁻¹
+          [
+            new RegExp(`\\bkg${SEP}m\\s*\\/\\s*s${END}`, "g"),
+            isBangla ? ["কেজি মিটার পার সেকেন্ড", "কেজি এম এস ইনভার্স ওয়ান"] : ["kilogram meters per second", "k g m s inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bkg${SEP}m${SEP}s(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["কেজি মিটার পার সেকেন্ড", "কেজি এম এস ইনভার্স ওয়ান"] : ["kilogram meters per second", "k g m s inverse 1"],
+            "inverse"
+          ],
+          // Acceleration (ত্বরণ): m/s², m/s^2, ms⁻², m s⁻², m·s⁻², ms^-2
+          [
+            new RegExp(`\\bm\\s*\\/\\s*s(?:\\s*\\^?\\s*2|²)${END}`, "g"),
+            isBangla ? ["মিটার পার সেকেন্ড স্কয়ার", "এম এস ইনভার্স টু"] : ["meters per second squared", "m s inverse 2"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bm${SEP}s(?:\\s*\\^?\\s*-2|⁻²)${END}`, "g"),
+            isBangla ? ["মিটার পার সেকেন্ড স্কয়ার", "এম এস ইনভার্স টু"] : ["meters per second squared", "m s inverse 2"],
+            "inverse"
+          ],
+          // Velocity (বেগ): m/s, ms⁻¹, m s⁻¹, m·s⁻¹, ms^-1
+          [
+            new RegExp(`\\bm\\s*\\/\\s*s${END}`, "g"),
+            isBangla ? ["মিটার পার সেকেন্ড", "এম এস ইনভার্স ওয়ান"] : ["meters per second", "m s inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bm${SEP}s(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["মিটার পার সেকেন্ড", "এম এস ইনভার্স ওয়ান"] : ["meters per second", "m s inverse 1"],
+            "inverse"
+          ],
+          // CGS Acceleration: cm/s², cms⁻², cm s⁻², cm·s⁻²
+          [
+            new RegExp(`\\bcm\\s*\\/\\s*s(?:\\s*\\^?\\s*2|²)${END}`, "g"),
+            isBangla ? ["সেন্টিমিটার পার সেকেন্ড স্কয়ার", "সি এম এস ইনভার্স টু"] : ["centimeters per second squared", "c m s inverse 2"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bcm${SEP}s(?:\\s*\\^?\\s*-2|⁻²)${END}`, "g"),
+            isBangla ? ["সেন্টিমিটার পার সেকেন্ড স্কয়ার", "সি এম এস ইনভার্স টু"] : ["centimeters per second squared", "c m s inverse 2"],
+            "inverse"
+          ],
+          // CGS Velocity: cm/s, cms⁻¹, cm s⁻¹, cm·s⁻¹
+          [
+            new RegExp(`\\bcm\\s*\\/\\s*s${END}`, "g"),
+            isBangla ? ["সেন্টিমিটার পার সেকেন্ড", "সি এম এস ইনভার্স ওয়ান"] : ["centimeters per second", "c m s inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bcm${SEP}s(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["সেন্টিমিটার পার সেকেন্ড", "সি এম এস ইনভার্স ওয়ান"] : ["centimeters per second", "c m s inverse 1"],
+            "inverse"
+          ],
+          // Speed: km/h, kmh⁻¹, km h⁻¹
+          [
+            new RegExp(`\\bkm\\s*\\/\\s*h(?:r)?${END}`, "g"),
+            isBangla ? ["কিলোমিটার পার আওয়ার", "কে এম এইচ ইনভার্স ওয়ান"] : ["kilometers per hour", "k m h inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bkm${SEP}h(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["কিলোমিটার পার আওয়ার", "কে এম এইচ ইনভার্স ওয়ান"] : ["kilometers per hour", "k m h inverse 1"],
+            "inverse"
+          ],
+          // Density (ঘনত্ব): kg/m³, kgm⁻³, kg m⁻³, kg·m⁻³
+          [
+            new RegExp(`\\bkg\\s*\\/\\s*m(?:\\s*\\^?\\s*3|³)${END}`, "g"),
+            isBangla ? ["কেজি পার মিটার কিউব", "কেজি এম ইনভার্স থ্রি"] : ["kilograms per cubic meter", "k g m inverse 3"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bkg${SEP}m(?:\\s*\\^?\\s*-3|⁻³)${END}`, "g"),
+            isBangla ? ["কেজি পার মিটার কিউব", "কেজি এম ইনভার্স থ্রি"] : ["kilograms per cubic meter", "k g m inverse 3"],
+            "inverse"
+          ],
+          // CGS Density: g/cm³, gcm⁻³, g cm⁻³, g·cm⁻³
+          [
+            new RegExp(`\\bgm?\\s*\\/\\s*cm(?:\\s*\\^?\\s*3|³)${END}`, "g"),
+            isBangla ? ["গ্রাম পার সেন্টিমিটার কিউব", "গ্রাম সি এম ইনভার্স থ্রি"] : ["grams per cubic centimeter", "gram c m inverse 3"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bgm?${SEP}cm(?:\\s*\\^?\\s*-3|⁻³)${END}`, "g"),
+            isBangla ? ["গ্রাম পার সেন্টিমিটার কিউব", "গ্রাম সি এম ইনভার্স থ্রি"] : ["grams per cubic centimeter", "gram c m inverse 3"],
+            "inverse"
+          ],
+          // Pressure / Stress (চাপ): N/m², Nm⁻², N m⁻², N·m⁻²
+          [
+            new RegExp(`\\bN\\s*\\/\\s*m(?:\\s*\\^?\\s*2|²)${END}`, "g"),
+            isBangla ? ["নিউটন পার মিটার স্কয়ার", "নিউটন এম ইনভার্স টু"] : ["newtons per square meter", "newton m inverse 2"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bN${SEP}m(?:\\s*\\^?\\s*-2|⁻²)${END}`, "g"),
+            isBangla ? ["নিউটন পার মিটার স্কয়ার", "নিউটন এম ইনভার্স টু"] : ["newtons per square meter", "newton m inverse 2"],
+            "inverse"
+          ],
+          // Power (ক্ষমতা): J/s, Js⁻¹, J s⁻¹, J·s⁻¹
+          [
+            new RegExp(`\\bJ\\s*\\/\\s*s${END}`, "g"),
+            isBangla ? ["জুল পার সেকেন্ড", "জুল এস ইনভার্স ওয়ান"] : ["joules per second", "joule s inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bJ${SEP}s(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["জুল পার সেকেন্ড", "জুল এস ইনভার্স ওয়ান"] : ["joules per second", "joule s inverse 1"],
+            "inverse"
+          ],
+          // Angular acceleration (কৌণিক ত্বরণ): rad/s², rads⁻², rad s⁻², rad·s⁻²
+          [
+            new RegExp(`\\brad\\s*\\/\\s*s(?:\\s*\\^?\\s*2|²)${END}`, "g"),
+            isBangla ? ["র‍্যাডিয়ান পার সেকেন্ড স্কয়ার", "র‍্যাডিয়ান এস ইনভার্স টু"] : ["radians per second squared", "radian s inverse 2"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\brad${SEP}s(?:\\s*\\^?\\s*-2|⁻²)${END}`, "g"),
+            isBangla ? ["র‍্যাডিয়ান পার সেকেন্ড স্কয়ার", "র‍্যাডিয়ান এস ইনভার্স টু"] : ["radians per second squared", "radian s inverse 2"],
+            "inverse"
+          ],
+          // Angular velocity (কৌণিক বেগ): rad/s, rads⁻¹, rad s⁻¹, rad·s⁻¹
+          [
+            new RegExp(`\\brad\\s*\\/\\s*s${END}`, "g"),
+            isBangla ? ["র‍্যাডিয়ান পার সেকেন্ড", "র‍্যাডিয়ান এস ইনভার্স ওয়ান"] : ["radians per second", "radian s inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\brad${SEP}s(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["র‍্যাডিয়ান পার সেকেন্ড", "র‍্যাডিয়ান এস ইনভার্স ওয়ান"] : ["radians per second", "radian s inverse 1"],
+            "inverse"
+          ],
+          // Frequency: s⁻¹, s^-1
+          [
+            new RegExp(`\\bs(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["পার সেকেন্ড", "এস ইনভার্স ওয়ান"] : ["per second", "s inverse 1"],
+            "inverse"
+          ],
+          // Molar concentration: mol/L, molL⁻¹, mol L⁻¹
+          [
+            new RegExp(`\\bmol\\s*\\/\\s*L${END}`, "g"),
+            isBangla ? ["মোল পার লিটার", "মোল লিটার ইনভার্স ওয়ান"] : ["moles per liter", "mole liter inverse 1"],
+            "slash"
+          ],
+          [
+            new RegExp(`\\bmol${SEP}L(?:\\s*\\^?\\s*-1|⁻¹)${END}`, "g"),
+            isBangla ? ["মোল পার লিটার", "মোল লিটার ইনভার্স ওয়ান"] : ["moles per liter", "mole liter inverse 1"],
+            "inverse"
+          ]
+        ];
+
+        for (const [regex, pair, kind] of UNIT_PATTERNS) {
+          const [expandedTxt, symbolicTxt] = pair;
+          let chosen = expandedTxt;
+          if (unitStyle === "expanded") {
+            chosen = expandedTxt;
+          } else if (unitStyle === "symbolic") {
+            chosen = symbolicTxt;
+          } else {
+            chosen = kind === "slash" ? expandedTxt : symbolicTxt;
+          }
+          s = s.replace(regex, ` ${chosen} `);
+        }
+
+        // Temperature & standalone milliseconds after a number
+        if (isBangla) {
+          s = s
+            .replace(/°\s*C\b/g, " ডিগ্রি সেলসিয়াস ")
+            .replace(/°\s*F\b/g, " ডিগ্রি ফারেনহাইট ")
+            .replace(/(\b\d+(?:\.\d+)?)\s*ms\b/g, "$1 মিলিসেকেন্ড ");
+        } else {
+          s = s
+            .replace(/°\s*C\b/g, " degrees Celsius ")
+            .replace(/°\s*F\b/g, " degrees Fahrenheit ")
+            .replace(/(\b\d+(?:\.\d+)?)\s*ms\b/g, "$1 milliseconds ");
+        }
+
+        return s;
+      }
+
+      function normalizeMathAndScience(text, isBangla) {
+        if (!text) return "";
+        let s = text;
+
+        // 1. Convert Unicode subscript digits (e.g. H₂O, CO₂, x₁) to spaced digits
+        const subMap = { "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9" };
+        s = s.replace(/[₀-₉]/g, ch => " " + subMap[ch] + " ");
+
+        // 2. Common chemical formulas (space out elements & counts so TTS doesn't say "h twenty" or skip)
+        s = s.replace(/\b(H2O|CO2|H2SO4|NaCl|O2|N2|H2|NH3|CH4|HCl|NaOH|CaCO3|H2CO3|Fe2O3)\b/g, (m) => {
+          return m
+            .replace(/([A-Z][a-z]?|\d+)/g, "$1 ")
+            .trim()
+            .split(/\s+/)
+            .map(part => (/^[A-Za-z]$/.test(part) && isBangla ? (BN_LETTER_NAMES[part.toLowerCase()] || part) : part))
+            .join(" ");
+        });
+
+        // 3. Compound scientific units (velocity, acceleration, force, momentum, density, pressure, temperature, etc.)
+        const unitStyle = (typeof unitStyleSelect !== "undefined" && unitStyleSelect) ? unitStyleSelect.value : "smart";
+        s = normalizeScientificUnits(s, isBangla, unitStyle);
+
+        // 4. Function notation like f(x), g(x), P(x) -> "f of x" / "এফ অফ এক্স"
+        s = s.replace(/\b([a-zA-Z])\(([a-zA-Z])\)/g, (full, fn, arg) => {
+          if (isBangla) {
+            const fnBn = BN_LETTER_NAMES[fn.toLowerCase()] || fn;
+            const argBn = BN_LETTER_NAMES[arg.toLowerCase()] || arg;
+            return `${fnBn} অফ ${argBn}`;
+          }
+          return `${fn} of ${arg}`;
+        });
+
+        // 5. Separate numeric or fraction coefficients from algebraic variables (e.g. 2x -> 2 x, 4ac -> 4 a c, ½at² -> ½ a t²)
+        s = s.replace(/(\b\d+(?:\.\d+)?|[½⅓⅔¼¾])\s*([a-zA-Z]{1,5})\b/g, (full, num, vars) => {
+          if (isReservedMathOrUnit(vars)) return full;
+          return `${num} ${spellAlgebraicToken(vars, isBangla)}`;
+        });
+
+        // 6. Separate implicit variable products & isolated variables adjacent to math operators
+        const mathOpBefore = /(^|[\s(=+\-*/×÷^<>≤≥≈≠±√∛∫∑∂∝∠⊥∥½⅓⅔¼¾,;:।])\s*([a-zA-Z]{1,5})(?=\s*(?:[=+\-*/×÷^<>≤≥≈≠±²³⁰¹⁴⁵⁶⁷⁸⁹)]|$))/g;
+        const mathOpAfter = /([=+\-*/×÷^<>≤≥≈≠±√∛∫∑∂∝∠⊥∥½⅓⅔¼¾(])\s*([a-zA-Z]{1,5})\b/g;
+
+        s = s.replace(mathOpBefore, (full, prefix, tok) => {
+          if (isReservedMathOrUnit(tok)) return full;
+          return `${prefix} ${spellAlgebraicToken(tok, isBangla)}`;
+        });
+        s = s.replace(mathOpAfter, (full, op, tok) => {
+          if (isReservedMathOrUnit(tok)) return full;
+          return `${op} ${spellAlgebraicToken(tok, isBangla)}`;
+        });
+
+        // 7. Standard math functions (e.g. sin(θ), cos(x), log(n))
+        if (isBangla) {
+          s = s
+            .replace(/\bsin(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " সাইন ")
+            .replace(/\bcos(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " কস ")
+            .replace(/\btan(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " ট্যান ")
+            .replace(/\blog(?=\s*[\(\[a-zA-Z0-9])/gi, " লগ ")
+            .replace(/\bln(?=\s*[\(\[a-zA-Z0-9])/gi, " লন ");
+        } else {
+          s = s
+            .replace(/\bsin(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " sine ")
+            .replace(/\bcos(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " cos ")
+            .replace(/\btan(?=\s*[\(\[θπαβγa-zA-Z0-9])/gi, " tan ")
+            .replace(/\blog(?=\s*[\(\[a-zA-Z0-9])/gi, " log ")
+            .replace(/\bln(?=\s*[\(\[a-zA-Z0-9])/gi, " natural log ");
+        }
+
+        // 8. Superscripts & exponents — handle NEGATIVE superscripts FIRST so x⁻² / 10⁻³ don't become "minus square"
+        const supDigitMap = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
+        if (isBangla) {
+          s = s
+            .replace(/⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, digs) => {
+              const norm = digs.split("").map(c => supDigitMap[c] || c).join("");
+              return ` টু দ্য পাওয়ার মাইনাস ${norm} `;
+            })
+            .replace(/²/g, " স্কয়ার ")
+            .replace(/³/g, " কিউব ")
+            .replace(/\^2\b/g, " স্কয়ার ")
+            .replace(/\^3\b/g, " কিউব ")
+            .replace(/\^\s*(-?\d+|[a-zA-Z])/g, (_, exp) => {
+              const spokenExp = /^[a-zA-Z]$/.test(exp)
+                ? (BN_LETTER_NAMES[exp.toLowerCase()] || exp)
+                : exp.replace("-", "মাইনাস ");
+              return ` টু দ্য পাওয়ার ${spokenExp} `;
+            })
+            .replace(/[⁰¹⁴⁵⁶⁷⁸⁹]+/g, (m) => " টু দ্য পাওয়ার " + m.split("").map(c => supDigitMap[c] || c).join("") + " ");
+        } else {
+          s = s
+            .replace(/⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, digs) => {
+              const norm = digs.split("").map(c => supDigitMap[c] || c).join("");
+              return ` to the power of minus ${norm} `;
+            })
+            .replace(/²/g, " squared ")
+            .replace(/³/g, " cubed ")
+            .replace(/\^2\b/g, " squared ")
+            .replace(/\^3\b/g, " cubed ")
+            .replace(/\^\s*(-?\d+|[a-zA-Z])/g, (_, exp) => ` to the power of ${exp.replace("-", "minus ")} `)
+            .replace(/[⁰¹⁴⁵⁶⁷⁸⁹]+/g, (m) => " to the power of " + m.split("").map(c => supDigitMap[c] || c).join("") + " ");
+        }
+
+        // 9. Roots & Fractions
+        const fracMapEn = { "½": " one half ", "⅓": " one third ", "⅔": " two thirds ", "¼": " one quarter ", "¾": " three quarters " };
+        const fracMapBn = { "½": " হাফ ", "⅓": " এক তৃতীয়াংশ ", "⅔": " দুই তৃতীয়াংশ ", "¼": " এক চতুর্থাংশ ", "¾": " তিন চতুর্থাংশ " };
+        s = s.replace(/[½⅓⅔¼¾]/g, ch => (isBangla ? fracMapBn[ch] : fracMapEn[ch]));
+
+        // 10. Math, Logic & Science Symbols
+        const symMap = isBangla ? {
+          "√": " বর্গমূল ", "∛": " ঘনমূল ", "≠": " অসমান ", "≈": " প্রায় সমান ", "≡": " অভেদ ",
+          "≤": " ছোট অথবা সমান ", "≥": " বড় অথবা সমান ", "±": " প্লাস মাইনাস ", "×": " গুণ ", "÷": " ভাগ ",
+          "∞": " অসীম ", "∑": " সামেশন ", "∫": " ইন্টিগ্রাল ", "∂": " পার্শিয়াল ডেরিভেটিভ ", "∝": " সমানুপাতিক ",
+          "∠": " কোণ ", "⊥": " লম্ব ", "∥": " সমান্তরাল ", "°": " ডিগ্রি ", "→": " থেকে উৎপন্ন হয় ",
+          "⇌": " উভমুখী বিক্রিয়া ", "∴": " অতএব ", "∵": " যেহেতু ", "∈": " এর সদস্য ", "∉": " এর সদস্য নয় ",
+          "∪": " ইউনিয়ন ", "∩": " ইন্টারসেকশন ", "π": " পাই ", "θ": " থিটা ", "α": " আলফা ", "β": " বিটা ",
+          "γ": " গামা ", "δ": " ডেল্টা ", "Δ": " ডেল্টা ", "λ": " ল্যাম্বডা ", "μ": " মিউ ", "σ": " সিগমা ",
+          "Σ": " সিগমা ", "ω": " ওমেগা ", "Ω": " ওহম ", "φ": " ফাই ", "ρ": " রো ", "ε": " এপসিলন ", "τ": " টাউ "
+        } : {
+          "√": " square root of ", "∛": " cube root of ", "≠": " not equal to ", "≈": " approximately equal to ",
+          "≡": " identical to ", "≤": " less than or equal to ", "≥": " greater than or equal to ",
+          "±": " plus or minus ", "×": " times ", "÷": " divided by ", "∞": " infinity ", "∑": " sum of ",
+          "∫": " integral of ", "∂": " partial derivative of ", "∝": " proportional to ", "∠": " angle ",
+          "⊥": " perpendicular to ", "∥": " parallel to ", "°": " degrees ", "→": " yields ",
+          "⇌": " is in equilibrium with ", "∴": " therefore ", "∵": " because ", "∈": " belongs to ",
+          "∉": " does not belong to ", "∪": " union ", "∩": " intersection ", "π": " pi ", "θ": " theta ",
+          "α": " alpha ", "β": " beta ", "γ": " gamma ", "δ": " delta ", "Δ": " delta ", "λ": " lambda ",
+          "μ": " mu ", "σ": " sigma ", "Σ": " sigma ", "ω": " omega ", "Ω": " ohms ", "φ": " phi ",
+          "ρ": " rho ", "ε": " epsilon ", "τ": " tau "
+        };
+
+        const symRegex = new RegExp("[" + Object.keys(symMap).join("") + "]", "g");
+        s = s.replace(symRegex, ch => symMap[ch] || ch);
+
+        // 11. ASCII math operators (=, +, *, /, <, >, %, minus in expressions)
+        if (isBangla) {
+          s = s
+            .replace(/=/g, " সমান ")
+            .replace(/\+/g, " প্লাস ")
+            .replace(/\*/g, " গুণ ")
+            .replace(/</g, " ছোট ")
+            .replace(/>/g, " বড় ")
+            .replace(/%/g, " শতাংশ ")
+            .replace(/(\d+|[\u0980-\u09FF]+|[a-zA-Z\)])\s*\/\s*(\d+|[\u0980-\u09FF]+|[a-zA-Z\(])/g, "$1 ভাগ $2")
+            .replace(/(^|[\s(=])\s*-\s*(\d+|[\u0980-\u09FF]+|[a-zA-Z])/g, "$1 মাইনাস $2")
+            .replace(/(\d+|[\u0980-\u09FF]+|[a-zA-Z])\s+-\s+(\d+|[\u0980-\u09FF]+|[a-zA-Z])/g, "$1 মাইনাস $2")
+            .replace(/(\d)\s*-\s*(\d)/g, "$1 মাইনাস $2");
+        } else {
+          s = s
+            .replace(/=/g, " equals ")
+            .replace(/\+/g, " plus ")
+            .replace(/\*/g, " times ")
+            .replace(/</g, " less than ")
+            .replace(/>/g, " greater than ")
+            .replace(/%/g, " percent ")
+            .replace(/(\d+|[a-zA-Z\)])\s*\/\s*(\d+|[a-zA-Z\(])/g, "$1 divided by $2")
+            .replace(/(^|[\s(=])\s*-\s*(\d+|[a-zA-Z])/g, "$1 minus $2")
+            .replace(/(\d+|[a-zA-Z])\s+-\s+(\d+|[a-zA-Z])/g, "$1 minus $2")
+            .replace(/(\d)\s*-\s*(\d)/g, "$1 minus $2");
+        }
+
+        return s.replace(/\s+/g, " ").trim();
+      }
+
+      // ==========================================
+      // 6. CLAUSE SPLITTER & DIALOGUE PARSER
+      // ==========================================
+      function splitIntoClauses(text, isBangla) {
+        // Split by sentence/clause boundaries so we can inject persona pauseMs between clauses
+        // while keeping decimal numbers (e.g. 3.14) intact
+        const rawParts = text.match(/[^.?!।\n]+(?:[.?!।]+(?=\s|$)|$)|.{1,170}/g) || [text];
+        const results = [];
+        for (const raw of rawParts) {
+          const trimmed = raw.trim();
+          if (!trimmed) continue;
+          if (trimmed.length <= 170) {
+            results.push({ text: trimmed, isBangla });
+          } else {
+            const sub = trimmed.match(/[^,;—]+[,;—]*|.{1,170}/g) || [trimmed];
+            for (const s of sub) {
+              const st = s.trim();
+              if (st) results.push({ text: st, isBangla });
+            }
+          }
+        }
+        return results;
+      }
+
+      function splitTextByLanguage(text) {
+        const rawSegments = text.match(/([\u0980-\u09FF\s.,?!।]+|[^\u0980-\u09FF]+)/g) || [text];
+        const chunks = [];
+        for (const seg of rawSegments) {
+          const trimmed = seg.trim();
+          if (!trimmed) continue;
+          const isBangla = banglaRegex.test(trimmed);
+          chunks.push(...splitIntoClauses(trimmed, isBangla));
+        }
+        return chunks;
+      }
+
+      function resolvePersonaFromTag(tagName) {
+        const clean = tagName.trim().toLowerCase();
+        return PERSONAS.find(p =>
+          p.name.toLowerCase() === clean ||
+          p.id === clean ||
+          p.aliases.some(a => clean.includes(a))
+        ) || null;
+      }
+
+      function parseDialogueBlocks(text) {
+        // Matches lines or segments prefixed with [PersonaName]:
+        const lines = text.split(/\n+/);
+        const blocks = [];
+        let currentPersona = null;
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          const match = trimmed.match(/^\[([^\]]+)\]\s*:\s*(.+)$/);
+          if (match) {
+            const matchedPersona = resolvePersonaFromTag(match[1]);
+            if (matchedPersona) currentPersona = matchedPersona;
+            blocks.push({ persona: currentPersona, text: match[2].trim() });
+          } else {
+            blocks.push({ persona: currentPersona, text: trimmed });
+          }
+        }
+        return blocks;
+      }
+
+      // ==========================================
+      // 7. PERSONA TTS ENGINE
+      // ==========================================
+      const ttsVoiceMode = document.getElementById("ttsVoiceMode");
+      const mathNormToggle = document.getElementById("mathNormToggle");
+      const unitStyleSelect = document.getElementById("unitStyleSelect");
+      const dialogueModeToggle = document.getElementById("dialogueModeToggle");
+      const ttsInput = document.getElementById("ttsInput");
+      const speakBtn = document.getElementById("speakBtn");
+      const stopSpeakBtn = document.getElementById("stopSpeakBtn");
+      const sampleDialogueBtn = document.getElementById("sampleDialogueBtn");
+      const sampleMathBtn = document.getElementById("sampleMathBtn");
+
+      if (prefs.ttsVoiceMode) ttsVoiceMode.value = prefs.ttsVoiceMode;
+      if (typeof prefs.mathNorm === "boolean") mathNormToggle.checked = prefs.mathNorm;
+      if (prefs.unitStyle) unitStyleSelect.value = prefs.unitStyle;
+      if (typeof prefs.dialogueMode === "boolean") dialogueModeToggle.checked = prefs.dialogueMode;
+
+      ttsVoiceMode.addEventListener("change", () => savePrefs({ ttsVoiceMode: ttsVoiceMode.value }));
+      mathNormToggle.addEventListener("change", () => savePrefs({ mathNorm: mathNormToggle.checked }));
+      unitStyleSelect.addEventListener("change", () => savePrefs({ unitStyle: unitStyleSelect.value }));
+      dialogueModeToggle.addEventListener("change", () => savePrefs({ dialogueMode: dialogueModeToggle.checked }));
+
+      sampleDialogueBtn.addEventListener("click", () => {
+        dialogueModeToggle.checked = true;
+        savePrefs({ dialogueMode: true });
+        ttsInput.value =
+          "[Professor]: আজ আমরা নিউটনের দ্বিতীয় সূত্র শিখব: F = ma। বল হলো ভর ও ত্বরণের গুণফল।\n" +
+          "[Student]: স্যার, যদি ভর 5 kg এবং ত্বরণ 2 m/s² হয়, তাহলে বল কত হবে?\n" +
+          "[Mentor]: দারুণ প্রশ্ন! F = 5 × 2 = 10 নিউটন।";
+        ttsInput.focus();
+      });
+
+      sampleMathBtn.addEventListener("click", () => {
+        ttsInput.value =
+          "বেগ v = 20 m/s বা 20 ms⁻¹, এবং ত্বরণ a = 9.8 m/s² বা 9.8 ms⁻²। নিউটনের সূত্র: f=ma এবং s=ut+½at²। রসায়নে H₂O + CO₂ → H₂CO₃, এবং π ≈ 3.1416।";
+        ttsInput.focus();
+      });
+
+      let isUserListening = false;
+      let pausedForTTS = false;
+      let restartingForLang = false;
+      let ttsCancelledByUser = false;
+      let activeUtterance = null;
+      let resumeAfterTTSCallback = null;
+      let ttsKeepAliveTimer = null;
+      let clausePauseTimer = null;
+      let recognition = null;
+
+      function clearTimers() {
+        if (ttsKeepAliveTimer) {
+          clearInterval(ttsKeepAliveTimer);
+          ttsKeepAliveTimer = null;
+        }
+        if (clausePauseTimer) {
+          clearTimeout(clausePauseTimer);
+          clausePauseTimer = null;
+        }
+      }
+
+      function pickBaseVoice(isBangla, gender) {
+        let selectEl = null;
+        if (isBangla) {
+          selectEl = gender === "male" ? bnMaleSelect : bnFemaleSelect;
+        } else {
+          selectEl = gender === "male" ? enMaleSelect : enFemaleSelect;
+        }
+        const idx = selectEl ? selectEl.value : "";
+        if (idx !== "" && allVoices[idx]) return allVoices[idx];
+        return null;
+      }
+
+      function getProsodyForPersona(personaObj, isActivePersona) {
+        if (isActivePersona) {
+          const gOverride = personaGenderOverride.value;
+          const gender = gOverride === "preset" ? personaObj.gender : gOverride;
+          return {
+            name: personaObj.name,
+            gender,
+            pitch: parseFloat(pitchRange.value) || personaObj.pitch,
+            rate: parseFloat(rateRange.value) || personaObj.rate,
+            volume: parseFloat(volumeRange.value) || personaObj.volume,
+            pauseMs: parseInt(pauseRange.value, 10) || 0
+          };
+        }
+        // Tagged persona in dialogue mode
+        const savedCustom = prefs.customProsody && prefs.customProsody[personaObj.id];
+        return {
+          name: personaObj.name,
+          gender: personaObj.gender,
+          pitch: savedCustom ? savedCustom.pitch : personaObj.pitch,
+          rate: savedCustom ? savedCustom.rate : personaObj.rate,
+          volume: savedCustom ? savedCustom.volume : personaObj.volume,
+          pauseMs: savedCustom ? savedCustom.pauseMs : personaObj.pauseMs
+        };
+      }
+
+      function buildUtteranceQueue(text) {
+        const mode = ttsVoiceMode.value;
+        const activePersona = getPersonaById(activePersonaId);
+        const blocks = dialogueModeToggle.checked
+          ? parseDialogueBlocks(text)
+          : [{ persona: null, text }];
+
+        const queue = [];
+
+        for (const block of blocks) {
+          const isExplicitPersona = Boolean(block.persona);
+          const personaObj = block.persona || activePersona;
+          const prosody = getProsodyForPersona(personaObj, !isExplicitPersona);
+
+          let clauses = [];
+          if (mode === "split") {
+            clauses = splitTextByLanguage(block.text);
+          } else if (mode === "force-bn") {
+            clauses = splitIntoClauses(block.text, true);
+          } else if (mode === "force-en") {
+            clauses = splitIntoClauses(block.text, false);
+          } else {
+            const hasBangla = banglaRegex.test(block.text);
+            clauses = splitIntoClauses(block.text, hasBangla);
+          }
+
+          clauses.forEach((c, idx) => {
+            queue.push({
+              text: c.text,
+              isBangla: c.isBangla,
+              prosody,
+              // Slightly longer pause at the end of a speaker's turn in dialogue
+              pauseAfterMs: idx === clauses.length - 1 ? Math.max(prosody.pauseMs, 260) : prosody.pauseMs
+            });
+          });
+        }
+
+        return queue;
+      }
+
+      // ==========================================
+      // UNIFIED 3-APPROACH VOICE HUB & ENGINE CONTROLLER
+      // ==========================================
+      const smartVoiceHub = document.getElementById("smartVoiceHub");
+      const hubTitleText = document.getElementById("hubTitleText");
+      const activeEngineBadge = document.getElementById("activeEngineBadge");
+      const toggleHubBodyBtn = document.getElementById("toggleHubBodyBtn");
+      const hubSummaryText = document.getElementById("hubSummaryText");
+      const hubExpandableBody = document.getElementById("hubExpandableBody");
+
+      // Approach 2 (WASM) elements
+      const hubOptWasm = document.getElementById("hubOptWasm");
+      const wasmEngineBadge = document.getElementById("wasmEngineBadge");
+      const wasmBnModelSelect = document.getElementById("wasmBnModelSelect");
+      const wasmEnModelSelect = document.getElementById("wasmEnModelSelect");
+      const downloadBnWasmBtn = document.getElementById("downloadBnWasmBtn");
+      const downloadEnWasmBtn = document.getElementById("downloadEnWasmBtn");
+      const flushWasmBtn = document.getElementById("flushWasmBtn");
+      const preferWasmToggle = document.getElementById("preferWasmToggle");
+      const wasmProgressWrap = document.getElementById("wasmProgressWrap");
+      const wasmProgressFill = document.getElementById("wasmProgressFill");
+      const wasmProgressLabel = document.getElementById("wasmProgressLabel");
+      const cachedModelsList = document.getElementById("cachedModelsList");
+      const wasmAudioPlayer = document.getElementById("wasmAudioPlayer");
+
+      // Approach 3 (Edge) elements
+      const hubOptEdge = document.getElementById("hubOptEdge");
+      const edgeOptBadge = document.getElementById("edgeOptBadge");
+      const edgeOptBody = document.getElementById("edgeOptBody");
+      const edgeOptActions = document.getElementById("edgeOptActions");
+      const launchEdgeBtn = document.getElementById("launchEdgeBtn");
+      const copyUrlForEdgeBtn = document.getElementById("copyUrlForEdgeBtn");
+
+      // Approach 1 (OS Deep Links) elements
+      const hubOptOs = document.getElementById("hubOptOs");
+      const osWatchBadge = document.getElementById("osWatchBadge");
+      const osConsentSteps = document.getElementById("osConsentSteps");
+      const openOsSettingsBtn = document.getElementById("openOsSettingsBtn");
+      const recheckVoicesNowBtn = document.getElementById("recheckVoicesNowBtn");
+
+      let vitsModule = null;
+      let storedVoiceIds = new Set();
+      let currentBlobUrl = null;
+      let userToggledHub = false;
+      let waitingForSettingsReturn = false;
+
+      if (typeof prefs.preferWasm === "boolean") {
+        preferWasmToggle.checked = prefs.preferWasm;
+      }
+      preferWasmToggle.addEventListener("change", () => {
+        savePrefs({ preferWasm: preferWasmToggle.checked });
+        loadVoices();
+      });
+
+      toggleHubBodyBtn.addEventListener("click", () => {
+        userToggledHub = true;
+        const isOpen = hubExpandableBody.style.display !== "none";
+        hubExpandableBody.style.display = isOpen ? "none" : "block";
+        toggleHubBodyBtn.textContent = isOpen ? "⚙️ Voice Engines & Offline Pack" : "▲ Hide Setup Options";
+      });
+
+      function hasCachedBanglaWasm() {
+        if (!preferWasmToggle.checked || storedVoiceIds.size === 0) return false;
+        for (const id of storedVoiceIds) {
+          if (id.toLowerCase().startsWith("bn")) return true;
+        }
+        return false;
+      }
+
+      // Configure Approach 1 OS Deep Links & Steps
+      function getOsDeepLinkConfig() {
+        if (isWindows) {
+          return {
+            btnLabel: "⚙️ Open Windows Speech Settings",
+            deepUrl: "ms-settings:speech",
+            fallbackUrl: "ms-settings:regionlanguage",
+            stepsHtml:
+              "<b>Windows 10 / 11:</b> Open <i>Settings → Time & language → Speech</i> → <b>Add voices</b> → install <b>Bengali (Bangladesh)</b>, then return to this tab."
+          };
+        }
+        if (isAndroid) {
+          return {
+            btnLabel: "⚙️ Open Android TTS Settings",
+            deepUrl: "intent:#Intent;action=com.android.settings.TTS_SETTINGS;end",
+            fallbackUrl: null,
+            stepsHtml:
+              "<b>Android:</b> Go to <i>Settings → Accessibility → Text-to-speech → Google TTS (⚙️) → Install voice data</i> → download <b>Bengali (Bangladesh)</b>, then return here."
+          };
+        }
+        if (isIOS) {
+          return {
+            btnLabel: "📋 Copy iOS Settings Path",
+            deepUrl: null,
+            copyText: "Settings -> Accessibility -> Spoken Content -> Voices -> Bengali",
+            stepsHtml:
+              `<b>${osName} (${formFactor}):</b> Open <b>Settings → Accessibility → Spoken Content → Voices → Bengali</b>, download a voice, and return to Safari.`
+          };
+        }
+        if (isMac) {
+          return {
+            btnLabel: "📋 Copy macOS Settings Path",
+            deepUrl: null,
+            copyText: "System Settings -> Accessibility -> Spoken Content -> System Voice -> Manage Voices -> Bengali",
+            stepsHtml:
+              "<b>macOS:</b> Open <b>System Settings → Accessibility → Spoken Content → System Voice (i) → Manage Voices</b> and download <b>Bengali</b>."
+          };
+        }
+        if (isLinux) {
+          return {
+            btnLabel: "📋 Copy Linux Install Command",
+            deepUrl: null,
+            copyText: "sudo apt update && sudo apt install -y speech-dispatcher espeak-ng",
+            stepsHtml:
+              "<b>Linux:</b> Run <code>sudo apt update && sudo apt install -y speech-dispatcher espeak-ng</code> in terminal, then restart browser."
+          };
+        }
+        return {
+          btnLabel: "🔄 Scan Device Voices",
+          deepUrl: null,
+          stepsHtml: "Open OS Language/Speech settings, install <b>Bengali (bn-BD)</b>, and switch back to this tab."
+        };
+      }
+
+      const osDeepConfig = getOsDeepLinkConfig();
+      openOsSettingsBtn.textContent = osDeepConfig.btnLabel;
+      osConsentSteps.innerHTML = osDeepConfig.stepsHtml;
+
+      openOsSettingsBtn.addEventListener("click", async () => {
+        waitingForSettingsReturn = true;
+        osWatchBadge.textContent = "👀 Watching return...";
+        if (osDeepConfig.deepUrl) {
+          try {
+            window.location.href = osDeepConfig.deepUrl;
+          } catch (e) {
+            if (osDeepConfig.fallbackUrl) window.location.href = osDeepConfig.fallbackUrl;
+          }
+        } else {
+          const txt = osDeepConfig.copyText || "Settings -> Accessibility -> Spoken Content -> Voices -> Bengali";
+          try {
+            await navigator.clipboard.writeText(txt);
+            const orig = openOsSettingsBtn.textContent;
+            openOsSettingsBtn.textContent = "✅ Copied!";
+            setTimeout(() => { openOsSettingsBtn.textContent = orig; }, 1800);
+          } catch (e) {}
+        }
+      });
+
+      recheckVoicesNowBtn.addEventListener("click", () => {
+        loadVoices();
+        setTimeout(loadVoices, 500);
+      });
+
+      // Configure Approach 3 Edge Launcher
+      const isHttpProtocol = /^https?:$/i.test(window.location.protocol);
+      if (!isHttpProtocol) {
+        launchEdgeBtn.style.display = "none";
+      }
+
+      launchEdgeBtn.addEventListener("click", () => {
+        if (isHttpProtocol) {
+          window.location.href = `microsoft-edge:${window.location.href}`;
+        }
+      });
+
+      copyUrlForEdgeBtn.addEventListener("click", async () => {
+        const currentUrl = window.location.href;
+        try {
+          await navigator.clipboard.writeText(currentUrl);
+          const orig = copyUrlForEdgeBtn.textContent;
+          copyUrlForEdgeBtn.textContent = "✅ Copied! Paste in Edge";
+          setTimeout(() => { copyUrlForEdgeBtn.textContent = orig; }, 2200);
+        } catch (e) {
+          prompt("Copy this URL and open it in Microsoft Edge:", currentUrl);
+        }
+      });
+
+      // Unified Hub State Evaluator (combines Approach 1 + 2 + 3 states)
+      function evaluateUnifiedVoiceHub(allVoicesList, bnVoicesList) {
+        const wasmBnReady = hasCachedBanglaWasm();
+        const edgeNeuralReady = isEdge && bnVoicesList.length > 0;
+        const nativeOsBnReady = bnVoicesList.length > 0;
+
+        // Update Option B (Edge) card state
+        if (edgeNeuralReady) {
+          const names = bnVoicesList.map(v => v.voice.name.replace(/Microsoft |Online \(Natural\) - /g, "")).join(", ");
+          edgeOptBadge.textContent = "✅ Active in Edge";
+          edgeOptBadge.className = "badge";
+          edgeOptBody.innerHTML = `Running in <b>Microsoft Edge</b> with built-in neural voices: <b>${names}</b>.`;
+          edgeOptActions.style.display = "none";
+          hubOptEdge.classList.add("highlight");
+        } else if (isMobileOrTablet) {
+          edgeOptBadge.textContent = "Desktop Only";
+          hubOptEdge.classList.remove("highlight");
+        } else if (!isEdge && bnVoicesList.length === 0) {
+          edgeOptBadge.textContent = "⚡ Zero-Download Fix";
+          edgeOptBadge.className = "badge";
+          hubOptEdge.classList.add("highlight");
+        }
+
+        // Update Option A (WASM) highlight
+        if (wasmBnReady) {
+          hubOptWasm.classList.add("highlight");
+        } else if (isMobileOrTablet && !nativeOsBnReady) {
+          hubOptWasm.classList.add("highlight");
+        } else {
+          hubOptWasm.classList.remove("highlight");
+        }
+
+        // Update Option C (OS) highlight
+        if (nativeOsBnReady) {
+          osWatchBadge.textContent = `✅ ${bnVoicesList.length} OS Bangla voice(s)`;
+          osWatchBadge.className = "badge";
+        } else {
+          osWatchBadge.textContent = waitingForSettingsReturn ? "👀 Watching return..." : "Auto-scans on return";
+        }
+
+        // Top Hub Summary & Auto-Expand/Collapse
+        if (wasmBnReady) {
+          smartVoiceHub.className = "voice-hub ready-state";
+          hubTitleText.textContent = "✅ Offline Browser Neural Voice Active (WASM)";
+          activeEngineBadge.textContent = "Priority 1: Cached WASM";
+          hubSummaryText.innerHTML =
+            "Speaking with your browser-cached <b>Piper VITS neural voice</b> (100% offline, identical across all devices). " +
+            (nativeOsBnReady ? `Also detected ${bnVoicesList.length} device Bangla voice(s) as backup.` : "");
+          if (!userToggledHub) {
+            hubExpandableBody.style.display = "none";
+            toggleHubBodyBtn.textContent = "⚙️ Manage Offline Models & Voices";
+          }
+        } else if (edgeNeuralReady) {
+          smartVoiceHub.className = "voice-hub ready-state";
+          hubTitleText.textContent = "✅ Microsoft Edge Neural Bangla Voices Active";
+          activeEngineBadge.textContent = "Zero-Download Edge Neural";
+          hubSummaryText.innerHTML =
+            `Using Edge's built-in Male & Female neural Bangla voices automatically. You can also download an offline WASM model anytime.`;
+          if (!userToggledHub) {
+            hubExpandableBody.style.display = "none";
+            toggleHubBodyBtn.textContent = "⚙️ Voice Engines & Offline Pack";
+          }
+        } else if (nativeOsBnReady) {
+          smartVoiceHub.className = "voice-hub ready-state";
+          hubTitleText.textContent = "✅ Native Device Bangla Voice Ready";
+          activeEngineBadge.textContent = `${bnVoicesList.length} OS Bangla Voice(s)`;
+          hubSummaryText.innerHTML =
+            `Detected ${bnVoicesList.length} Bangla voice(s) on your ${osName} device. ` +
+            (waitingForSettingsReturn ? "<b>Newly installed voice activated!</b>" : "Ready for offline speech.");
+          waitingForSettingsReturn = false;
+          if (!userToggledHub) {
+            hubExpandableBody.style.display = "none";
+            toggleHubBodyBtn.textContent = "⚙️ Voice Engines & Offline Pack";
+          }
+        } else if (allVoicesList.length > 0) {
+          // Missing Bangla voice across OS & browser -> Auto-open unified 3-approach setup!
+          smartVoiceHub.className = "voice-hub";
+          hubTitleText.textContent = "🔊 Bangla Voice Setup Needed (Choose Any of 3 Free Options)";
+          activeEngineBadge.textContent = "0 Bangla Voices Found";
+          hubSummaryText.innerHTML =
+            `No Bangla voice is installed in <b>${browserName}</b> on <b>${osName}</b>. ` +
+            "Download a neural voice directly into your browser below, open in Edge (desktop), or install the free OS voice pack:";
+          if (!userToggledHub) {
+            hubExpandableBody.style.display = "block";
+            toggleHubBodyBtn.textContent = "▲ Hide Setup Options";
+          }
+        }
+      }
+
+      // Automatically re-scan voices when returning from OS Settings (Approach 1)
+      function handleReturnFromSettings() {
+        if (document.visibilityState === "visible") {
+          loadVoices();
+          setTimeout(loadVoices, 400);
+          setTimeout(loadVoices, 1200);
+        }
+      }
+      document.addEventListener("visibilitychange", handleReturnFromSettings);
+      window.addEventListener("focus", handleReturnFromSettings);
+
+      // Approach 2: WebAssembly VITS + OPFS Cache Controller
+      function renderCachedPills() {
+        cachedModelsList.innerHTML = "";
+        if (storedVoiceIds.size === 0) {
+          cachedModelsList.innerHTML = '<span style="font-size:0.77rem; color:#64748b;">No WASM models cached yet.</span>';
+          return;
+        }
+        storedVoiceIds.forEach(id => {
+          const pill = document.createElement("span");
+          pill.className = "cached-pill";
+          pill.innerHTML = `<span>✅ ${id}</span><button type="button" title="Delete cached model">✕</button>`;
+          pill.querySelector("button").addEventListener("click", async () => {
+            if (!vitsModule) return;
+            await vitsModule.remove(id);
+            await refreshStoredWasmVoices();
+            loadVoices();
+          });
+          cachedModelsList.appendChild(pill);
+        });
+      }
+
+      async function refreshStoredWasmVoices() {
+        if (!vitsModule) return;
+        try {
+          const list = await vitsModule.stored();
+          storedVoiceIds = new Set(list || []);
+          renderCachedPills();
+        } catch (e) {}
+      }
+
+      async function initWasmTTS() {
+        try {
+          vitsModule = await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web/+esm");
+          wasmEngineBadge.textContent = "OPFS Ready";
+
+          try {
+            const manifest = await vitsModule.voices();
+            if (manifest && typeof manifest === "object") {
+              const keys = Object.keys(manifest);
+              const bnKeys = keys.filter(k => k.toLowerCase().startsWith("bn"));
+              const enKeys = keys.filter(k => k.toLowerCase().startsWith("en_us") || k.toLowerCase().startsWith("en_gb"));
+
+              if (bnKeys.length > 0) {
+                wasmBnModelSelect.innerHTML = "";
+                bnKeys.forEach(k => {
+                  const opt = document.createElement("option");
+                  opt.value = k;
+                  opt.textContent = `🇧🇩 ${k}`;
+                  wasmBnModelSelect.appendChild(opt);
+                });
+              }
+              if (enKeys.length > 0) {
+                wasmEnModelSelect.innerHTML = "";
+                enKeys.slice(0, 12).forEach(k => {
+                  const opt = document.createElement("option");
+                  opt.value = k;
+                  opt.textContent = `🇺🇸 ${k}`;
+                  if (k === "en_US-hfc_female-medium") opt.selected = true;
+                  wasmEnModelSelect.appendChild(opt);
+                });
+              }
+            }
+          } catch (e) {}
+
+          await refreshStoredWasmVoices();
+          loadVoices();
+        } catch (err) {
+          wasmEngineBadge.textContent = "Offline / No CDN";
+        }
+      }
+
+      async function downloadWasmVoiceWithConsent(voiceId) {
+        if (!vitsModule) {
+          setStatus(ttsStatus, "WASM runtime is still loading or offline.", "error");
+          return;
+        }
+        downloadBnWasmBtn.disabled = true;
+        downloadEnWasmBtn.disabled = true;
+        wasmProgressWrap.classList.add("show");
+        wasmProgressLabel.classList.add("show");
+        wasmProgressFill.style.width = "4%";
+        wasmProgressLabel.textContent = `Downloading ${voiceId} to browser cache...`;
+
+        try {
+          await vitsModule.download(voiceId, (progress) => {
+            if (progress && progress.total) {
+              const pct = Math.min(100, Math.round((progress.loaded * 100) / progress.total));
+              wasmProgressFill.style.width = `${pct}%`;
+              const mbLoaded = (progress.loaded / (1024 * 1024)).toFixed(1);
+              const mbTotal = (progress.total / (1024 * 1024)).toFixed(1);
+              wasmProgressLabel.textContent = `Downloading ${voiceId}: ${pct}% (${mbLoaded} / ${mbTotal} MB)`;
+            }
+          });
+          wasmProgressFill.style.width = "100%";
+          wasmProgressLabel.textContent = `✅ ${voiceId} cached in browser storage (ready offline)!`;
+          await refreshStoredWasmVoices();
+          loadVoices();
+          setStatus(ttsStatus, `Cached offline neural voice: ${voiceId}. Tap Speak to test!`, "active");
+        } catch (err) {
+          wasmProgressLabel.textContent = `❌ Download failed: ${err.message || err}`;
+          setStatus(ttsStatus, `Could not download ${voiceId}: ${err.message || err}`, "error");
+        } finally {
+          downloadBnWasmBtn.disabled = false;
+          downloadEnWasmBtn.disabled = false;
+        }
+      }
+
+      downloadBnWasmBtn.addEventListener("click", () => {
+        downloadWasmVoiceWithConsent(wasmBnModelSelect.value);
+      });
+      downloadEnWasmBtn.addEventListener("click", () => {
+        downloadWasmVoiceWithConsent(wasmEnModelSelect.value);
+      });
+      flushWasmBtn.addEventListener("click", async () => {
+        if (!vitsModule) return;
+        await vitsModule.flush();
+        await refreshStoredWasmVoices();
+        loadVoices();
+        wasmProgressWrap.classList.remove("show");
+        wasmProgressLabel.classList.remove("show");
+        setStatus(ttsStatus, "Cleared all cached WASM voice models.");
+      });
+
+      initWasmTTS();
+
+      function pickCachedWasmVoiceForItem(isBangla) {
+        if (!preferWasmToggle.checked || !vitsModule || storedVoiceIds.size === 0) return null;
+        if (isBangla) {
+          const bnChoice = wasmBnModelSelect.value;
+          if (storedVoiceIds.has(bnChoice)) return bnChoice;
+          for (const id of storedVoiceIds) {
+            if (id.toLowerCase().startsWith("bn")) return id;
+          }
+          return null;
+        } else {
+          const enChoice = wasmEnModelSelect.value;
+          if (storedVoiceIds.has(enChoice)) return enChoice;
+          for (const id of storedVoiceIds) {
+            if (id.toLowerCase().startsWith("en")) return id;
+          }
+          return null;
+        }
+      }
+
+      function playBlobOnPersistentAudio(blob, prosody) {
+        return new Promise((resolve, reject) => {
+          if (currentBlobUrl) {
+            URL.revokeObjectURL(currentBlobUrl);
+            currentBlobUrl = null;
+          }
+          currentBlobUrl = URL.createObjectURL(blob);
+          wasmAudioPlayer.src = currentBlobUrl;
+          const pitchShiftRate = 1 + (prosody.pitch - 1) * 0.22;
+          wasmAudioPlayer.playbackRate = Math.min(1.65, Math.max(0.65, prosody.rate * pitchShiftRate));
+          if ("preservesPitch" in wasmAudioPlayer) {
+            wasmAudioPlayer.preservesPitch = Math.abs(prosody.pitch - 1.0) < 0.08;
+          }
+          wasmAudioPlayer.volume = Math.min(1, Math.max(0.1, prosody.volume));
+
+          wasmAudioPlayer.onended = () => resolve();
+          wasmAudioPlayer.onerror = (e) => reject(e);
+          wasmAudioPlayer.play().catch(reject);
+        });
+      }
+
+      // Unified 3-Tier Playback Engine:
+      // Tier 1: Cached Browser WASM Neural Voice -> Tier 2: Edge/Native OS Voice -> Tier 3: System Default
+      function speakSmart(text, onAllDone) {
+        ttsCancelledByUser = false;
+        resumeAfterTTSCallback = onAllDone || null;
+        clearTimers();
+        if (synth) synth.cancel();
+        try {
+          wasmAudioPlayer.pause();
+          wasmAudioPlayer.currentTime = 0;
+        } catch (e) {}
+        try {
+          wasmAudioPlayer.pause();
+          wasmAudioPlayer.currentTime = 0;
+        } catch (e) {}
+
+        if (allVoices.length === 0) loadVoices();
+
+        const queue = buildUtteranceQueue(text);
+        if (queue.length === 0) {
+          if (onAllDone) onAllDone();
+          return;
+        }
+
+        let currentIndex = 0;
+
+        if (!isIOS && synth) {
+          ttsKeepAliveTimer = setInterval(() => {
+            if (synth.speaking && !synth.paused) {
+              synth.resume();
+            }
+          }, 5000);
+        }
+
+        function finishAll(statusMsg, statusType = "") {
+          clearTimers();
+          activeUtterance = null;
+          setStatus(ttsStatus, statusMsg, statusType);
+          const cb = resumeAfterTTSCallback;
+          resumeAfterTTSCallback = null;
+          if (cb) cb();
+        }
+
+        async function speakNextItem() {
+          if (ttsCancelledByUser) return;
+
+          if (currentIndex >= queue.length) {
+            finishAll("Finished speaking.");
+            return;
+          }
+
+          const item = queue[currentIndex];
+          const spokenText = mathNormToggle.checked
+            ? normalizeMathAndScience(item.text, item.isBangla)
+            : item.text;
+
+          if (!spokenText) {
+            currentIndex++;
+            speakNextItem();
+            return;
+          }
+
+          const gLabel = item.prosody.gender === "female" ? "F" : "M";
+          const langLabel = item.isBangla ? "বাংলা" : "EN";
+          const wasmVoiceId = pickCachedWasmVoiceForItem(item.isBangla);
+
+          // TIER 1: Cached Browser WASM Neural Voice
+          if (wasmVoiceId) {
+            try {
+              setStatus(
+                ttsStatus,
+                `Synthesizing WASM [${item.prosody.name} (${gLabel}) • ${wasmVoiceId}] (${currentIndex + 1}/${queue.length})...`,
+                "active"
+              );
+              const wavBlob = await vitsModule.predict({
+                text: spokenText,
+                voiceId: wasmVoiceId
+              });
+              if (ttsCancelledByUser) return;
+
+              setStatus(
+                ttsStatus,
+                `Speaking WASM [${item.prosody.name} (${gLabel}) • ${langLabel}] (${currentIndex + 1}/${queue.length})...`,
+                "active"
+              );
+              await playBlobOnPersistentAudio(wavBlob, item.prosody);
+              if (ttsCancelledByUser) return;
+
+              currentIndex++;
+              if (currentIndex < queue.length && item.pauseAfterMs > 0) {
+                clausePauseTimer = setTimeout(speakNextItem, item.pauseAfterMs);
+              } else {
+                speakNextItem();
+              }
+              return;
+            } catch (wasmErr) {
+              console.warn("WASM synthesis fallback to OS/Edge TTS:", wasmErr);
+            }
+          }
+
+          // TIER 2 & 3: Edge Neural / Native OS Voice / System Default Fallback
+          if (!synth) {
+            finishAll("No cached WASM voice and Device TTS is unsupported in this browser.", "error");
+            return;
+          }
+
+          const utterance = new SpeechSynthesisUtterance(spokenText);
+          utterance.pitch = Math.min(2, Math.max(0.1, item.prosody.pitch));
+          utterance.rate = Math.min(2, Math.max(0.5, item.prosody.rate));
+          utterance.volume = Math.min(1, Math.max(0.1, item.prosody.volume));
+          activeUtterance = utterance;
+
+          utterance.lang = item.isBangla ? "bn-BD" : "en-US";
+          const chosenVoice = pickBaseVoice(item.isBangla, item.prosody.gender);
+          if (chosenVoice) {
+            utterance.voice = chosenVoice;
+          }
+
+          const engineTag = (chosenVoice && /online \(natural\)/i.test(chosenVoice.name))
+            ? "Edge Neural"
+            : "Device TTS";
+
+          setStatus(
+            ttsStatus,
+            `Speaking ${engineTag} [${item.prosody.name} (${gLabel}) • ${langLabel}] (${currentIndex + 1}/${queue.length})...`,
+            "active"
+          );
+
+          utterance.onend = () => {
+            if (ttsCancelledByUser) return;
+            currentIndex++;
+            if (currentIndex < queue.length && item.pauseAfterMs > 0) {
+              clausePauseTimer = setTimeout(speakNextItem, item.pauseAfterMs);
+            } else {
+              speakNextItem();
+            }
+          };
+
+          utterance.onerror = (e) => {
+            if (ttsCancelledByUser || e.error === "canceled" || e.error === "interrupted") {
+              return;
+            }
+            finishAll(`TTS Error: ${e.error}`, "error");
+          };
+
+          synth.speak(utterance);
+        }
+
+        speakNextItem();
+      }
+
+      speakBtn.addEventListener("click", () => {
+        const text = ttsInput.value.trim();
+        if (!text) return;
+
+        const wasListening = isUserListening;
+        if (wasListening && recognition) {
+          pausedForTTS = true;
+          try { recognition.stop(); } catch (e) {}
+        }
+
+        speakSmart(text, () => {
+          if (wasListening && recognition && isUserListening) {
+            pausedForTTS = false;
+            if (isIOS) {
+              isUserListening = false;
+              setListeningUI(false);
+              releaseWakeLock();
+              setStatus(sttStatus, "Finished speaking. Tap 'Start Listening' to resume mic on iOS.", "warn");
+            } else {
+              startRecognitionSafe();
+            }
+          }
+        });
+      });
+
+      function stopSpeaking() {
+        ttsCancelledByUser = true;
+        clearTimers();
+        activeUtterance = null;
+        if (synth) synth.cancel();
+        setStatus(ttsStatus, "Speech stopped.");
+
+        if (pausedForTTS && isUserListening && recognition) {
+          pausedForTTS = false;
+          resumeAfterTTSCallback = null;
+          if (!isIOS) {
+            startRecognitionSafe();
+          } else {
+            isUserListening = false;
+            setListeningUI(false);
+            releaseWakeLock();
+            setStatus(sttStatus, "Tap 'Start Listening' to resume mic.");
+          }
+        }
+      }
+
+      stopSpeakBtn.addEventListener("click", stopSpeaking);
+
+      // ==========================================
+      // 8. WAKE LOCK & CROSS-PLATFORM STT
+      // ==========================================
+      const wakeLockBadge = document.getElementById("wakeLockBadge");
+      let wakeLockSentinel = null;
+
+      async function requestWakeLock() {
+        if (!("wakeLock" in navigator)) return;
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockBadge.textContent = "☀️ Screen awake";
+          wakeLockSentinel.addEventListener("release", () => {
+            wakeLockBadge.textContent = "";
+          });
+        } catch (e) {
+          wakeLockBadge.textContent = "";
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (e) {}
+          wakeLockSentinel = null;
+        }
+        wakeLockBadge.textContent = "";
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          releaseWakeLock();
+        } else if (isUserListening && !pausedForTTS) {
+          requestWakeLock();
+        }
+      });
+
+      const sttLangMode = document.getElementById("sttLangMode");
+      const continuousToggle = document.getElementById("continuousToggle");
+      const startListenBtn = document.getElementById("startListenBtn");
+      const stopListenBtn = document.getElementById("stopListenBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const echoBtn = document.getElementById("echoBtn");
+      const sttOutput = document.getElementById("sttOutput");
+      const sttStatus = document.getElementById("sttStatus");
+      const detectedBadge = document.getElementById("detectedBadge");
+      const charCount = document.getElementById("charCount");
+
+      let finalTranscript = "";
+      let lastFinalSegment = "";
+      let lastFinalTime = 0;
+
+      if (prefs.sttLangMode) sttLangMode.value = prefs.sttLangMode;
+      if (typeof prefs.continuous === "boolean") {
+        continuousToggle.checked = prefs.continuous;
+      } else if (isIOS) {
+        continuousToggle.checked = false;
+      }
+
+      continuousToggle.addEventListener("change", () => {
+        savePrefs({ continuous: continuousToggle.checked });
+      });
+
+      function updateMeta(text) {
+        detectedBadge.textContent = detectPrimaryLanguage(text);
+        charCount.textContent = `${text.length} chars`;
+      }
+
+      function getActiveSTTLang() {
+        return sttLangMode.value === "auto" ? "bn-BD" : sttLangMode.value;
+      }
+
+      function setListeningUI(active) {
+        startListenBtn.disabled = active;
+        stopListenBtn.disabled = !active;
+        stopListenBtn.classList.toggle("btn-listening", active);
+      }
+
+      function startRecognitionSafe() {
+        if (!recognition) return;
+        recognition.lang = getActiveSTTLang();
+        try {
+          recognition.start();
+        } catch (e) {
+          if (isIOS) {
+            isUserListening = false;
+            setListeningUI(false);
+            releaseWakeLock();
+            setStatus(sttStatus, "Tap 'Start Listening' to speak again.", "warn");
+          }
+        }
+      }
+
+      function stopListening() {
+        isUserListening = false;
+        pausedForTTS = false;
+        restartingForLang = false;
+        if (recognition) {
+          try { recognition.stop(); } catch (e) {}
+        }
+        setListeningUI(false);
+        releaseWakeLock();
+        setStatus(sttStatus, "Stopped listening.");
+      }
+
+      sttOutput.addEventListener("input", () => {
+        finalTranscript = sttOutput.value ? sttOutput.value.trim() + " " : "";
+        updateMeta(sttOutput.value);
+      });
+
+      if (!SpeechRecognition) {
+        setStatus(sttStatus, `STT not supported in ${browserName} on ${osName}. Use Chrome, Edge, or Safari.`, "error");
+        startListenBtn.disabled = true;
+      } else {
+        setStatus(sttStatus, "STT Ready. Tap 'Start Listening'.");
+        recognition = new SpeechRecognition();
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          setListeningUI(true);
+          requestWakeLock();
+          const modeLabel = sttLangMode.value === "auto" ? "Mixed: বাংলা + English" : recognition.lang;
+          setStatus(sttStatus, `Listening (${modeLabel})...`, "active");
+        };
+
+        recognition.onresult = (event) => {
+          let interimTranscript = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            const text = (res[0] && res[0].transcript) ? res[0].transcript.trim() : "";
+            if (!text) continue;
+
+            if (res.isFinal) {
+              const now = Date.now();
+              if (text === lastFinalSegment && now - lastFinalTime < 1200) {
+                continue;
+              }
+              lastFinalSegment = text;
+              lastFinalTime = now;
+              finalTranscript += text + " ";
+            } else {
+              interimTranscript += text + " ";
+            }
+          }
+
+          const combined = (finalTranscript + interimTranscript).trimStart();
+          sttOutput.value = combined;
+          sttOutput.scrollTop = sttOutput.scrollHeight;
+          updateMeta(combined);
+        };
+
+        recognition.onerror = (event) => {
+          if ((event.error === "no-speech" || event.error === "aborted") && isUserListening && (continuousToggle.checked || restartingForLang)) {
+            return;
+          }
+
+          let errorMsg = `STT Error: ${event.error}`;
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            errorMsg = isSecure
+              ? "Microphone permission denied. Allow mic access in browser site settings."
+              : "Microphone blocked because this page is not on HTTPS or localhost.";
+            isUserListening = false;
+            setListeningUI(false);
+            releaseWakeLock();
+          } else if (event.error === "network") {
+            errorMsg = "Network error: Speech recognition requires an internet connection.";
+          }
+
+          setStatus(sttStatus, errorMsg, "error");
+        };
+
+        recognition.onend = () => {
+          if (restartingForLang) {
+            restartingForLang = false;
+            if (isUserListening && !pausedForTTS) {
+              setTimeout(startRecognitionSafe, 180);
+            }
+            return;
+          }
+
+          if (isUserListening && continuousToggle.checked && !pausedForTTS) {
+            setTimeout(() => {
+              if (isUserListening && !pausedForTTS) startRecognitionSafe();
+            }, isMobileOrTablet ? 300 : 180);
+          } else if (!pausedForTTS) {
+            isUserListening = false;
+            setListeningUI(false);
+            releaseWakeLock();
+            setStatus(sttStatus, "Stopped listening.");
+          }
+        };
+
+        startListenBtn.addEventListener("click", () => {
+          if (!isSecure && isMobileOrTablet) {
+            setStatus(sttStatus, "Cannot start mic: Open this page over HTTPS on mobile/tablet.", "error");
+            return;
+          }
+          isUserListening = true;
+          pausedForTTS = false;
+          finalTranscript = sttOutput.value ? sttOutput.value.trim() + " " : "";
+          startRecognitionSafe();
+        });
+
+        stopListenBtn.addEventListener("click", stopListening);
+
+        sttLangMode.addEventListener("change", () => {
+          savePrefs({ sttLangMode: sttLangMode.value });
+          if (isUserListening) {
+            restartingForLang = true;
+            try { recognition.stop(); } catch (e) {}
+          }
+        });
+      }
+
+      copyBtn.addEventListener("click", async () => {
+        const text = sttOutput.value.trim();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = copyBtn.textContent;
+          copyBtn.textContent = "✅ Copied!";
+          setTimeout(() => { copyBtn.textContent = original; }, 1500);
+        } catch (e) {
+          sttOutput.select();
+          document.execCommand("copy");
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        finalTranscript = "";
+        lastFinalSegment = "";
+        sttOutput.value = "";
+        updateMeta("");
+      });
+
+      echoBtn.addEventListener("click", () => {
+        if (sttOutput.value.trim()) {
+          ttsInput.value = sttOutput.value.trim();
+          speakBtn.click();
+        }
+      });
+
+      // ==========================================
+      // 9. DESKTOP / EXTERNAL KEYBOARD SHORTCUTS
+      // ==========================================
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (isUserListening) stopListening();
+          if (synth && synth.speaking) stopSpeaking();
+        } else if (e.altKey && e.key.toLowerCase() === "m") {
+          e.preventDefault();
+          if (isUserListening) {
+            stopListening();
+          } else if (!startListenBtn.disabled) {
+            startListenBtn.click();
+          }
+        }
+      });
+
+      ttsInput.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          speakBtn.click();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
