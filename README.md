@@ -82,10 +82,35 @@ Then open `http://localhost:8080/` (loads [`index.html`](index.html) automatical
 
 ---
 
+## Automated CI/CD & Netlify Deployment
+
+Every push or pull request to `main` runs automated validation and build checks, and pushes to `main` trigger production deployment:
+
+1. **GitHub Actions ([`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml))**:
+   - **`ci` job**: Runs `npm test` ([`scripts/validate.mjs`](scripts/validate.mjs)) to check HTML integrity, required DOM IDs, and inline `<script>` JavaScript syntax, then runs `npm run build` ([`scripts/build.mjs`](scripts/build.mjs)) to produce `dist/` and uploads it as an artifact.
+   - **`deploy-netlify` job** (on `push` to `main`): Supports direct Netlify CLI deploy if `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID` secrets are configured, Netlify Build Hook trigger if `NETLIFY_BUILD_HOOK` is set, or seamlessly defers to Netlify's linked Git integration.
+2. **Netlify Configuration ([`netlify.toml`](netlify.toml))**:
+   - Runs `npm run ci` (`npm test && npm run build`) as the build gate and publishes `dist/`.
+   - Sets production security headers (`Permissions-Policy: microphone=(self)` for STT, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) and `Cache-Control: public, max-age=0, must-revalidate` for `*.html`.
+
+### Local CI Check
+
+```bash
+npm run ci
+```
+
+---
+
 ## Project Structure
 
 ```text
 .
+├── .github/workflows/ci-cd.yml # Automated CI/CD workflow on push/PR to main
+├── scripts/
+│   ├── validate.mjs            # HTML, DOM & JS syntax validation checks
+│   └── build.mjs               # Builds clean publishable dist/ bundle
+├── netlify.toml                # Netlify build gate, publish dir & security headers
+├── package.json                # npm test / build / ci scripts (zero dependencies)
 ├── index.html                  # Production Release: Academic Bilingual Voice Studio
 ├── voice-studio-unified.html   # Earlier standalone prototype baseline
 ├── .gitignore

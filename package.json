@@ -1,0 +1,11 @@
+{
+  "name": "zero-cost-voice-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-cost bilingual (English & Bangla) Persona TTS + STT studio for browser, Edge neural, and WASM OPFS.",
+  "scripts": {
+    "test": "node scripts/validate.mjs",
+    "build": "node scripts/build.mjs",
+    "ci": "npm test && npm run build"
+  }
+}
