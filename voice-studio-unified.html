@@ -1351,14 +1351,6 @@
         setStatus(ttsStatus, msg);
       }
 
-      loadVoices();
-      if (synth && "onvoiceschanged" in synth) {
-        synth.onvoiceschanged = loadVoices;
-      }
-      setTimeout(loadVoices, 350);
-      setTimeout(loadVoices, 1200);
-      setTimeout(loadVoices, 2500);
-
       reloadVoicesBtn.addEventListener("click", () => {
         if (synth && isIOS && !iosAudioUnlocked) {
           try {
@@ -2391,8 +2383,6 @@
         setStatus(ttsStatus, "Cleared all cached WASM voice models.");
       });
 
-      initWasmTTS();
-
       function pickCachedWasmVoiceForItem(isBangla) {
         if (!preferWasmToggle.checked || !vitsModule || storedVoiceIds.size === 0) return null;
         if (isBangla) {
@@ -2898,6 +2888,16 @@
           speakBtn.click();
         }
       });
+
+      // Run initial voice scan and WASM loader after all sections/DOM refs are initialized
+      loadVoices();
+      if (synth && "onvoiceschanged" in synth) {
+        synth.onvoiceschanged = loadVoices;
+      }
+      setTimeout(loadVoices, 350);
+      setTimeout(loadVoices, 1200);
+      setTimeout(loadVoices, 2500);
+      initWasmTTS();
     });
   </script>
 </body>

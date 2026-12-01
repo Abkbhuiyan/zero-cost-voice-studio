@@ -1547,14 +1547,6 @@
         setStatus(ttsStatus, msg);
       }
 
-      loadVoices();
-      if (synth && "onvoiceschanged" in synth) {
-        synth.onvoiceschanged = () => loadVoices(false);
-      }
-      setTimeout(() => loadVoices(false), 350);
-      setTimeout(() => loadVoices(false), 1200);
-      setTimeout(() => loadVoices(false), 2500);
-
       reloadVoicesBtn.addEventListener("click", () => {
         if (synth && isIOS && !iosAudioUnlocked) {
           try {
@@ -3320,8 +3312,6 @@
         setStatus(ttsStatus, "Cleared all cached WASM voice models.");
       });
 
-      initWasmTTS();
-
       function pickCachedWasmVoiceForItem(isBangla) {
         if (!preferWasmToggle.checked || !vitsModule || storedVoiceIds.size === 0) return null;
         if (isBangla) {
@@ -4039,7 +4029,7 @@
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           if (isUserListening) stopListening();
-          if (synth && synth.speaking) stopSpeaking();
+          if ((synth && synth.speaking) || activePlaybackEngine || isPlaybackPaused) stopSpeaking();
         } else if (e.altKey && e.key.toLowerCase() === "m") {
           e.preventDefault();
           if (isUserListening) {
@@ -4056,6 +4046,19 @@
           speakBtn.click();
         }
       });
+
+      // ==========================================
+      // 13. INITIALIZE VOICE ENGINE & TIMERS
+      // ==========================================
+      // Run initial voice scan and WASM loader after all sections/DOM refs are initialized
+      loadVoices(true);
+      if (synth && "onvoiceschanged" in synth) {
+        synth.onvoiceschanged = () => loadVoices(false);
+      }
+      setTimeout(() => loadVoices(false), 350);
+      setTimeout(() => loadVoices(false), 1200);
+      setTimeout(() => loadVoices(false), 2500);
+      initWasmTTS();
     });
   </script>
 </body>
